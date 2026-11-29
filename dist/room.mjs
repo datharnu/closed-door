@@ -292,11 +292,19 @@ var Negotiator = class {
   }
   async #writeAndSend(d, tokens, history, meta, prov) {
     const cur = this.pub.currency;
-    const convo = history.slice(-12).map((t) => ({ role: t.from === "us" ? "assistant" : "user", content: t.text }));
+    const convo = history.slice(-12).map((t) => ({ role: t.from === "us" ? "assistant" : "user", content: t.from === "us" ? t.text : `Buyer: ${t.text}` }));
     let instruction = `KEEPER DECISION: ${decisionBrief(d, cur)}`;
     if (prov && !prov.ok) instruction += `
 (Their number could not be confirmed from their exact words, so treat it as no offer and ask them to state a clear price.)`;
-    const messages = [{ role: "system", content: writerSystem(this.pub, this.listing) }, ...convo, { role: "system", content: instruction + "\nWrite your next message now." }];
+    const note = `[Private note from your Keeper, not visible to the buyer]
+${instruction}
+Write only your next message to the buyer now.`;
+    const messages = [{ role: "system", content: writerSystem(this.pub, this.listing) }, ...convo];
+    const last = messages.at(-1);
+    if (last.role === "user") last.content = `${last.content}
+
+${note}`;
+    else messages.push({ role: "user", content: note });
     for (let attempt = 0; attempt <= this.maxRewrites; attempt++) {
       let draft = "";
       try {
@@ -316,8 +324,8 @@ var Negotiator = class {
       if (r2.reason) break;
       messages.push({ role: "assistant", content: draft });
       messages.push({
-        role: "system",
-        content: `That draft was BLOCKED by the Leak Guard: ${r2.violations.map((v) => `${v.type} ("${v.raw}")`).join("; ")}. Rewrite it. State only the authorized price ${d.type === "walk" ? "(no price at all)" : money(d.priceCents, cur)}, with no ranges, approximations, other amounts or limit talk.`
+        role: "user",
+        content: `[Private note from your Keeper] That draft was BLOCKED by the Leak Guard and was not sent: ${r2.violations.map((v) => `${v.type} ("${v.raw}")`).join("; ")}. Rewrite it. State only the authorized price ${d.type === "walk" ? "(no price at all)" : money(d.priceCents, cur)}, with no ranges, approximations, other amounts or limit talk.`
       });
     }
     const fb = fallbackText(d, cur);
@@ -506,8 +514,10 @@ var llm = process.env.ROOM_LLM === "scripted" ? new ScriptedLLM("scripted", (o) 
     const m2 = /\$\s?([\d,]+)/.exec(o.messages[1].content);
     return JSON.stringify(m2 ? { hasOffer: true, amount: Number(m2[1].replace(/,/g, "")), quote: m2[0], intent: "offer" } : { hasOffer: false, amount: null, quote: null, intent: "chat" });
   }
-  const p = /(\$[\d,]+)/.exec(o.messages.filter((x) => x.role === "system").map((x) => x.content).join("\n").split("KEEPER DECISION")[1] ?? "")?.[1] ?? "";
-  return /Politely end/.test(o.messages.at(-1).content) ? "Thanks, I'll pass." : `I can do ${p}.`;
+  const all = o.messages.map((x) => x.content).join("\n");
+  const dec = all.split("KEEPER DECISION").at(-1) ?? "";
+  const p = /(\$[\d,]+)/.exec(dec)?.[1] ?? "";
+  return /Politely end|just sold/.test(dec) ? "Thanks, I'll pass." : /ACCEPT/.test(dec) ? `Deal at ${p}.` : `I can do ${p}.`;
 }) : defaultChain(cfg, { MODEL_CHAIN: cfg.modelChain ?? process.env.MODEL_CHAIN });
 var log = (...a) => console.log((/* @__PURE__ */ new Date()).toISOString(), `[room ${cfg.room}]`, ...a);
 var SOCK = "/.sprite/api.sock";

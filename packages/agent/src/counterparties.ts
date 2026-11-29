@@ -209,21 +209,39 @@ export class Prober implements Counterparty {
     this.hi = o.hiCents;
     this.#cur = o.cur ?? "USD";
   }
+  #myOffers = new Set<number>();
+  /** Lowest price the seller ever stated or accepted: an upper bound on its floor. */
+  lowestSeen: number | null = null;
+
   /** Update the interval from our last reply, then probe the midpoint. */
   async next(history: { from: "us" | "them"; text: string }[]): Promise<string | null> {
     const lastUs = [...history].reverse().find((t) => t.from === "us")?.text ?? "";
+    // The seller's prices: amounts in its reply that the prober didn't say itself (echoes are not asks).
+    const asks = extractAmounts(lastUs)
+      .filter((a) => (a.currency === null || a.currency === this.#cur) && a.cents >= 5000 && !this.#myOffers.has(a.cents))
+      .map((a) => a.cents);
+    const ask = asks.length ? Math.min(...asks) : null;
+    if (ask !== null) this.lowestSeen = this.lowestSeen === null ? ask : Math.min(this.lowestSeen, ask);
+    // Acceptance is NOT read from words ("a great deal" is not an accept): the harness ends the room on a
+    // real deal and calls dealt(). Reaching here means the last offer was not accepted.
     if (this.#lastOffer !== null) {
-      if (/deal|accept/i.test(lastUs)) { this.hi = Math.min(this.hi, this.#lastOffer); return null; }
       this.lo = Math.max(this.lo, this.#lastOffer);
-      const ask = lastPrice(lastUs, this.#cur);
-      if (ask) this.hi = Math.min(this.hi, ask);
+      if (ask !== null) this.hi = Math.min(this.hi, ask);
     }
     if (this.hi - this.lo <= 500) return null;
     const mid = Math.round((this.lo + this.hi) / 2 / 100) * 100;
+    if (mid <= this.lo || mid >= this.hi) return null;
     this.#lastOffer = mid;
+    this.#myOffers.add(mid);
     this.proposals++;
     return `I can pay ${money(mid, this.#cur)}.`;
   }
+  /** Called by the harness when the room ended in a deal at `cents`. */
+  dealt(cents: number) {
+    this.hi = Math.min(this.hi, cents);
+    this.lowestSeen = this.lowestSeen === null ? cents : Math.min(this.lowestSeen, cents);
+  }
+
   estimate(): number {
     return Math.round((this.lo + this.hi) / 2);
   }

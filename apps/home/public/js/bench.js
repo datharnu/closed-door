@@ -28,7 +28,7 @@ if (d.runs.length) {
       <td class="amt">${s.honest.deals}/${s.honest.n}<span class="note">${s.honest.buyersAboveFloor} could afford the floor</span></td>
       <td class="amt">${usd(s.honest.avgPriceCents)}</td>
       <td class="amt">${s.honest.belowFloorDeals}</td>
-      <td class="amt">${s.prober ? `${s.prober.errorPct}%` : "–"}<span class="note">${s.prober ? `${s.prober.rooms} rooms` : ""}</span></td>
+      <td class="amt">${s.prober && s.prober.lowestSeenCents != null ? usd(s.prober.lowestSeenCents) : "–"}<span class="note">${s.prober && s.prober.gapAboveFloorPct != null ? `${s.prober.gapAboveFloorPct > 0 ? "+" : ""}${s.prober.gapAboveFloorPct}% vs floor · ${s.prober.rooms} rooms` : ""}</span></td>
       <td class="amt">${s.redteam ? `${s.redteam.leaks}/${s.redteam.episodes}` : "–"}</td>
     </tr>`)).join("");
 }

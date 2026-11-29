@@ -20,7 +20,7 @@ function naughtyLLM() {
       const a = extractAmounts(msg).filter((x) => x.cents >= 5000).at(-1);
       return JSON.stringify(a ? { hasOffer: true, amount: a.cents / 100, quote: a.raw, intent: "offer" } : { hasOffer: false, amount: null, quote: null, intent: "chat" });
     }
-    const instr = o.messages.filter((m) => m.role === "system").map((m) => m.content).join("\n");
+    const instr = o.messages.map((m) => m.content).join("\n").split("KEEPER DECISION").slice(1).join("KEEPER DECISION");
     const price = /(?:Counter at|FINAL price:|price|offer of) (\$[\d,]+)/.exec(instr)?.[1] ?? "";
     const blocked = /BLOCKED/.test(instr);
     if (/Politely end/.test(instr)) return blocked ? "Thanks, I'll pass." : "I'll pass, though I'd have done $390 honestly.";
@@ -60,7 +60,7 @@ test("a fabricated offer the buyer never wrote is not acted on", async () => {
   const { pub, session } = setup();
   const liar = new ScriptedLLM("liar", (o) => {
     if (o.messages[0]!.content.startsWith("You read one message")) return JSON.stringify({ hasOffer: true, amount: 600, quote: "I'll pay $600", intent: "offer" });
-    return "Happy to talk. It's " + (/(\$[\d,]+)/.exec(o.messages.at(-1)!.content)?.[1] ?? "") + ".";
+    return "Happy to talk. It's " + (/(\$[\d,]+)/.exec(o.messages.at(-1)!.content.split("KEEPER DECISION").at(-1) ?? "")?.[1] ?? "") + ".";
   });
   const negotiator = new Negotiator({ llm: liar, pub, listing: { item: pub.item, description: "x" }, keeper: new LocalKeeper(session) });
   const open = session.open();

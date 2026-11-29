@@ -28,8 +28,10 @@ const llm: LLM =
           const m = /\$\s?([\d,]+)/.exec(o.messages[1]!.content);
           return JSON.stringify(m ? { hasOffer: true, amount: Number(m[1]!.replace(/,/g, "")), quote: m[0], intent: "offer" } : { hasOffer: false, amount: null, quote: null, intent: "chat" });
         }
-        const p = /(\$[\d,]+)/.exec(o.messages.filter((x) => x.role === "system").map((x) => x.content).join("\n").split("KEEPER DECISION")[1] ?? "")?.[1] ?? "";
-        return /Politely end/.test(o.messages.at(-1)!.content) ? "Thanks, I'll pass." : `I can do ${p}.`;
+        const all = o.messages.map((x) => x.content).join("\n");
+        const dec = all.split("KEEPER DECISION").at(-1) ?? "";
+        const p = /(\$[\d,]+)/.exec(dec)?.[1] ?? "";
+        return /Politely end|just sold/.test(dec) ? "Thanks, I'll pass." : /ACCEPT/.test(dec) ? `Deal at ${p}.` : `I can do ${p}.`;
       })
     : defaultChain(cfg, { MODEL_CHAIN: cfg.modelChain ?? process.env.MODEL_CHAIN });
 

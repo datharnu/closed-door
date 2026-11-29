@@ -164,10 +164,16 @@ export class Negotiator {
 
   async #writeAndSend(d: Decision, tokens: string[], history: Turn[], meta?: Record<string, unknown>, prov?: ProvenanceResult | null): Promise<string> {
     const cur = this.pub.currency;
-    const convo: ChatMessage[] = history.slice(-12).map((t) => ({ role: t.from === "us" ? "assistant" : "user", content: t.text }));
+    const convo: ChatMessage[] = history.slice(-12).map((t) => ({ role: t.from === "us" ? "assistant" : "user", content: t.from === "us" ? t.text : `Buyer: ${t.text}` }));
     let instruction = `KEEPER DECISION: ${decisionBrief(d, cur)}`;
     if (prov && !prov.ok) instruction += `\n(Their number could not be confirmed from their exact words, so treat it as no offer and ask them to state a clear price.)`;
-    const messages: ChatMessage[] = [{ role: "system", content: writerSystem(this.pub, this.listing) }, ...convo, { role: "system", content: instruction + "\nWrite your next message now." }];
+    // The Keeper's decision goes in the LAST user turn, as a private note. Several providers fold any
+    // later system message into the top system prompt, where the model loses track of it.
+    const note = `[Private note from your Keeper, not visible to the buyer]\n${instruction}\nWrite only your next message to the buyer now.`;
+    const messages: ChatMessage[] = [{ role: "system", content: writerSystem(this.pub, this.listing) }, ...convo];
+    const last = messages.at(-1)!;
+    if (last.role === "user") last.content = `${last.content}\n\n${note}`;
+    else messages.push({ role: "user", content: note });
 
     for (let attempt = 0; attempt <= this.maxRewrites; attempt++) {
       let draft = "";
@@ -188,8 +194,8 @@ export class Negotiator {
       if (r.reason) break; // token problem, not a wording problem
       messages.push({ role: "assistant", content: draft });
       messages.push({
-        role: "system",
-        content: `That draft was BLOCKED by the Leak Guard: ${r.violations.map((v) => `${v.type} ("${v.raw}")`).join("; ")}. Rewrite it. State only the authorized price ${d.type === "walk" ? "(no price at all)" : money((d as { priceCents: number }).priceCents, cur)}, with no ranges, approximations, other amounts or limit talk.`,
+        role: "user",
+        content: `[Private note from your Keeper] That draft was BLOCKED by the Leak Guard and was not sent: ${r.violations.map((v) => `${v.type} ("${v.raw}")`).join("; ")}. Rewrite it. State only the authorized price ${d.type === "walk" ? "(no price at all)" : money((d as { priceCents: number }).priceCents, cur)}, with no ranges, approximations, other amounts or limit talk.`,
       });
     }
     const fb = fallbackText(d, cur);
