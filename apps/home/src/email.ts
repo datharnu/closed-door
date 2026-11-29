@@ -21,6 +21,7 @@ export interface AgentMailMessage {
   text?: string;
   extracted_text?: string;
   preview?: string;
+  authentication_results?: { spf?: string; dkim?: string; dmarc?: string; spf_domain?: string; dmarc_domain?: string };
 }
 
 export class AgentMail {
@@ -179,6 +180,9 @@ export class EmailChallenge {
   async #handle(m: AgentMailMessage) {
     const full = await this.o.mail.get(m.message_id);
     const text = cleanEmail(full.extracted_text ?? full.text ?? full.preview ?? "");
+    // Signed into the recorded entry: who the provider says sent it, and how well that was authenticated.
+    const ar = full.authentication_results ?? {};
+    const meta = { kind: "email", messageId: full.message_id, fromDomain: addressOf(full.from).split("@")[1] ?? "", auth: { spf: ar.spf ?? "none", dkim: ar.dkim ?? "none", dmarc: ar.dmarc ?? "none", reportedBy: "agentmail" } };
     const address = addressOf(m.from);
     if (!text) return;
     const existing = this.threads.get(m.thread_id);
@@ -191,7 +195,7 @@ export class EmailChallenge {
     if (room && room.open) {
       if (room.counterparty.type === "email") room.counterparty.lastMessageId = m.message_id;
       remember(room);
-      this.o.manager.inbound(room, text);
+      this.o.manager.inbound(room, text, meta);
       return;
     }
     // New thread (or a reply to a finished room): start a new room, within budgets.
@@ -214,7 +218,7 @@ export class EmailChallenge {
     this.#save();
     this.o.manager.emit(created, "similar-attempts", { count: similar.length, rooms: similar.map((h) => h.room), topScore: similar[0]?.score ?? null, via: "pinecone" });
     remember(created);
-    this.o.manager.inbound(created, text);
+    this.o.manager.inbound(created, text, meta);
   }
 
   footer(room: Room | null): string {

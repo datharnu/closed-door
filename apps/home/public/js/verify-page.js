@@ -54,7 +54,11 @@ async function run(rec, note) {
   $("#bigstamp").innerHTML = res.ok ? `<span class="stamp ok">Verified<small>${res.checks.filter((c) => c.status === "pass").length} checks pass</small></span>` : `<span class="stamp">Tampered<small>${res.checks.filter((c) => c.status === "fail").map((c) => c.id).join(" · ")}</small></span>`;
   for (const c of res.checks) {
     const rec = c.notes.filter((n) => /attests receipt only/.test(n));
-    if (rec.length) c.notes = [...c.notes.filter((n) => !/attests receipt only/.test(n)), `${rec.length} messages from a human counterparty, signed by us as received (attests receipt only)`];
+    if (rec.length) {
+      const dk = rec.filter((n) => /DKIM pass/.test(n)).length;
+      const email = rec.filter((n) => /DKIM/.test(n)).length;
+      c.notes = [...c.notes.filter((n) => !/attests receipt only/.test(n)), `${rec.length} counterparty messages, signed by us as received (attests receipt only)${email ? `; ${dk}/${email} emails DKIM-pass as reported by AgentMail` : "; these were our demo bots"}`];
+    }
   }
   $("#checks tbody").innerHTML = res.checks.map((c, i) => `
     <tr class="${c.status === "fail" ? "fail" : ""}" style="animation-delay:${i * 50}ms">

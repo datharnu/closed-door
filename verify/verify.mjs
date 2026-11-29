@@ -205,7 +205,10 @@ export async function verifyRecord(rec, opts = {}) {
       if (!m || m.keeperKey !== e.signer) add("sig", "fail", `entry ${i}: speaker "${e.from}" not signed by its Keeper`);
     } else if (e.role === "recorder") {
       if (!keyOwner[e.signer]) add("sig", "fail", `entry ${i}: recorder key is not a party's Keeper`);
-      else add("sig", "pass", `entry ${i}: recorded by ${keyOwner[e.signer]} (attests receipt only)`);
+      else {
+        const a = e.meta?.auth;
+        add("sig", "pass", `entry ${i}: recorded by ${keyOwner[e.signer]} (attests receipt only)${a ? `; email ${e.meta.fromDomain ?? ""} SPF ${a.spf} · DKIM ${a.dkim} · DMARC ${a.dmarc} as reported by ${a.reportedBy}` : ""}`);
+      }
     } else add("sig", "fail", `entry ${i}: unknown role`);
     hashes.push(hash);
     prev = hash;

@@ -80,7 +80,7 @@ const sweep = [0, 250, 500, 1000, 1500, 2000].map(run);
 const res = {
   v: 1, mandates: N, buyersPerMandate: B, floorCents: F, targetCents: T,
   buyers: "budgets uniform in [85%, 135%] of the floor; open at 50% of target; concede 35% of the gap per round",
-  oracle: "same seeded schedule, clamp exactly at the floor (knows it, never leaks it: not achievable by a model that holds the number)",
+  baseline: "margin 0 = no hiding: same seeded schedule, the price stops at the floor itself, so a prober learns the floor exactly",
   sweep,
 };
 mkdirSync("bench/results", { recursive: true });

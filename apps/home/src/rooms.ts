@@ -36,7 +36,7 @@ export class Room {
   /** Email: our messages not yet delivered (the opening is held and sent together with the first reply). */
   outbox: string[] = [];
   /** Counterparty messages that arrived before our opening entry existed (email threads start with them). */
-  pendingInbound: string[] = [];
+  pendingInbound: { text: string; meta?: Record<string, unknown> }[] = [];
   readonly tender?: string;
   status: RoomStatus = "starting";
   turns: Turn[] = [];
@@ -296,7 +296,7 @@ export class RoomManager {
     room.turns.push({ from: "us", text });
     this.emit(room, "sent", { text, entry: r.entry.entry.i, tokens: tokens.length });
     const kind = (meta as { kind?: string } | undefined)?.kind;
-    if (kind === "open" && room.pendingInbound.length) for (const t of room.pendingInbound.splice(0)) this.inbound(room, t);
+    if (kind === "open" && room.pendingInbound.length) for (const t of room.pendingInbound.splice(0)) this.inbound(room, t.text, t.meta);
     if (kind === "close" || kind === "walk") {
       room.status = kind === "close" ? "deal" : "walk";
       room.priceCents = room.session.state.agreedCents;
@@ -322,11 +322,12 @@ export class RoomManager {
     }
   }
 
-  inbound(room: Room, text: string) {
+  /** `meta` is signed into the recorded entry (e.g. the email's SPF/DKIM/DMARC result as reported by AgentMail). */
+  inbound(room: Room, text: string, meta?: Record<string, unknown>) {
     if (!room.open) return;
     // The opening entry must come first (its token is bound to the empty transcript head).
-    if (room.session.transcript.entries.length === 0) { room.pendingInbound.push(text); return; }
-    room.session.recordInbound(text, room.session.pub.side === "seller" ? "buyer" : "seller");
+    if (room.session.transcript.entries.length === 0) { room.pendingInbound.push({ text, meta }); return; }
+    room.session.recordInbound(text, room.session.pub.side === "seller" ? "buyer" : "seller", meta);
     const history = [...room.turns];
     room.turns.push({ from: "them", text });
     this.emit(room, "inbound", { text });

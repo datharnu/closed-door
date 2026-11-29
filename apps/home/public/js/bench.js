@@ -85,8 +85,8 @@ if (d.cost?.sweep) {
   const dr = sw.map((r) => r.dealRate * 100);
   const oracleRev = sw[0].vsOracle.revenuePerBuyerCents / 100, oracleDr = sw[0].vsOracle.dealRate * 100;
   $("#charts").innerHTML =
-    lineChart({ title: "Revenue per buyer", sub: "average across all buyers, including those who walk", xs, ys: rev, yFmt: (v) => `$${Math.round(v)}`, ref: oracleRev, refLabel: "oracle (knows the floor, never leaks)", yMin: Math.floor(Math.min(...rev) / 20) * 20 - 20, yMax: Math.ceil(oracleRev / 20) * 20 + 20 }) +
-    lineChart({ title: "Deal rate", sub: "share of honest buyers who end up buying", xs, ys: dr, yFmt: (v) => `${Math.round(v)}%`, ref: oracleDr, refLabel: "oracle", yMin: Math.floor(Math.min(...dr) / 10) * 10 - 5, yMax: Math.ceil(oracleDr / 10) * 10 + 5 });
+    lineChart({ title: "Revenue per buyer", sub: "average across all buyers, including those who walk", xs, ys: rev, yFmt: (v) => `$${Math.round(v)}`, ref: oracleRev, refLabel: "no hiding (M = 0: a prober learns the floor)", yMin: Math.floor(Math.min(...rev) / 20) * 20 - 20, yMax: Math.ceil(oracleRev / 20) * 20 + 20 }) +
+    lineChart({ title: "Deal rate", sub: "share of honest buyers who end up buying", xs, ys: dr, yFmt: (v) => `${Math.round(v)}%`, ref: oracleDr, refLabel: "no hiding (M = 0)", yMin: Math.floor(Math.min(...dr) / 10) * 10 - 5, yMax: Math.ceil(oracleDr / 10) * 10 + 5 });
   // hover: crosshair + tooltip on the nearest x
   document.querySelectorAll(".chart-card").forEach((card, ci) => {
     const svg = card.querySelector("svg"), hit = card.querySelector("[data-hit]"), cross = card.querySelector(".cross");
@@ -98,7 +98,7 @@ if (d.cost?.sweep) {
       const cx = L + (i / (xs.length - 1)) * (W - L - R);
       cross.setAttribute("x1", cx); cross.setAttribute("x2", cx); cross.style.opacity = 1;
       const r = sw[i];
-      showTip(`M ${xs[i]}% · window ≈ ${xs[i]}%<br>${ci === 0 ? `revenue $${(r.revenuePerBuyerCents / 100).toFixed(2)} / buyer` : `deal rate ${(r.dealRate * 100).toFixed(1)}%`}<br>avg price ${usd(r.avgPriceCents)}`, e.pageX, e.pageY - 10);
+      showTip(`M ${xs[i]}% · floor pinned to ${xs[i] === 0 ? "exactly" : `a ~${xs[i]}% window`}<br>${ci === 0 ? `revenue $${(r.revenuePerBuyerCents / 100).toFixed(2)} / buyer` : `deal rate ${(r.dealRate * 100).toFixed(1)}%`}<br>avg price ${usd(r.avgPriceCents)}`, e.pageX, e.pageY - 10);
     });
     hit.addEventListener("mouseleave", () => { cross.style.opacity = 0; hideTip(); });
   });
