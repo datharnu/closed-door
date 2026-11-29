@@ -169,3 +169,32 @@ section.block { padding: 72px 0; border-top: 1px solid var(--rule); }
 @keyframes lineIn { from { opacity: 0; transform: translateY(6px); clip-path: inset(0 100% 0 0); } to { opacity: 1; transform: none; clip-path: inset(0 0 0 0); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 .ledger th.amt { font: 600 .66rem/1.2 var(--sans); letter-spacing: .12em; }
+
+/* ── full-screen loader: stepping through the door ─────────── */
+.cd-loader { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: #050505; color: #f1efe6; opacity: 0; pointer-events: none; transition: opacity .45s var(--ease); }
+.cd-loader.on { opacity: 1; pointer-events: auto; }
+.cd-loader .stage { display: grid; justify-items: center; gap: 22px; text-align: center; padding: 24px; }
+.cd-loader .door { width: 92px; height: 112px; perspective: 520px; }
+.cd-loader .door svg { width: 100%; height: 100%; overflow: visible; }
+.cd-loader .frame { fill: none; stroke: #3a3a36; stroke-width: 3; }
+.cd-loader .light { fill: #8fb2ff; opacity: .0; animation: light 3.2s var(--ease) infinite; }
+.cd-loader .panel { transform-origin: 8px 50%; transform-box: fill-box; animation: swing 3.2s var(--ease) infinite; }
+.cd-loader .panel rect { fill: #0f0f0e; stroke: #f1efe6; stroke-width: 3; }
+.cd-loader .keyhole { fill: #f1efe6; animation: breathe 1.6s ease-in-out infinite; }
+.cd-loader .title { font: 400 clamp(1.5rem, 3vw, 2.1rem)/1.1 var(--serif); letter-spacing: -0.01em; }
+.cd-loader .step { font: 500 .86rem/1.4 var(--mono); color: #8fb2ff; min-height: 1.4em; }
+.cd-loader .step::before { content: "› "; color: #8d8b84; }
+.cd-loader .sub { font-size: .8rem; color: #8d8b84; max-width: 42ch; }
+.cd-loader .dots { display: flex; gap: 6px; }
+.cd-loader .dots i { width: 6px; height: 6px; border-radius: 50%; background: #3a3a36; transition: background .3s; }
+.cd-loader .dots i.done { background: #2fe39b; }
+.cd-loader .dots i.now { background: #8fb2ff; animation: breathe 1.2s ease-in-out infinite; }
+@keyframes swing { 0%, 12% { transform: rotateY(0deg); } 45%, 62% { transform: rotateY(-62deg); } 95%, 100% { transform: rotateY(0deg); } }
+@keyframes light { 0%, 12% { opacity: 0; } 45%, 62% { opacity: .55; } 95%, 100% { opacity: 0; } }
+@keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) {
+  .cd-loader .panel, .cd-loader .light { animation: none !important; }
+  .cd-loader .keyhole, .cd-loader .dots i.now { animation: none !important; }
+  .cd-loader .door { animation: fadeBreathe 2.4s ease-in-out infinite !important; }
+}
+@keyframes fadeBreathe { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }

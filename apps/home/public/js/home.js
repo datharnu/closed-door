@@ -1,3 +1,4 @@
+import { showLoader } from "/js/loader.js";
 // Landing: live numbers, recent rooms, and "watch a live room".
 const $ = (s, el = document) => el.querySelector(s);
 const usd = (c) => (c == null ? "–" : "$" + (c / 100).toLocaleString("en-US", c % 100 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 }));
@@ -29,18 +30,28 @@ async function recent() {
   } catch { tbody.innerHTML = `<tr><td class="n">–</td><td colspan="3" class="muted">Couldn't load rooms.</td></tr>`; }
 }
 
+const ROOM_STEPS = [
+  "Sealing the mandate (floor committed, never sent)",
+  "Publishing the commitments to GitHub",
+  "Asking the warden for a fresh Sprite",
+  "Locking its network to api.sprites.dev",
+  "Installing the negotiator, no floor, no keys",
+  "Starting the room",
+];
+
 $("#try")?.addEventListener("click", async (ev) => {
   const btn = ev.currentTarget;
   btn.disabled = true;
-  btn.textContent = "Booting a Sprite…";
+  const loader = showLoader({ title: "Booting a disposable Sprite", steps: ROOM_STEPS, sub: "A real computer is being created just for this negotiation. About 5–10 seconds." });
   try {
     const res = await fetch("/api/try", { method: "POST" });
     const j = await res.json();
     if (!res.ok) throw new Error(j.error || "busy");
-    location.href = `/room/${j.id}`;
+    loader.done("Stepping inside…");
+    setTimeout(() => (location.href = `/room/${j.id}`), 450);
   } catch (e) {
+    loader.fail();
     btn.disabled = false;
-    btn.innerHTML = `Watch a live room <span aria-hidden="true">→</span>`;
     $("#try-note").textContent = `${e.message}. Try again in a moment, or open a recent room below.`;
   }
 });
@@ -48,15 +59,20 @@ $("#try")?.addEventListener("click", async (ev) => {
 $("#tender")?.addEventListener("click", async (ev) => {
   const btn = ev.currentTarget;
   btn.disabled = true;
-  btn.textContent = "Booting 5 Sprites…";
+  const loader = showLoader({
+    title: "Booting 5 Sprites at once",
+    steps: ["Sealing one mandate for all five rooms", "Publishing the commitments to GitHub", "Asking the warden for five fresh Sprites", "Locking each network to api.sprites.dev", "Seating five buyer agents, one per room", "Starting the tender"],
+    sub: "Five separate computers, one sealed floor. About 10–15 seconds.",
+  });
   try {
     const res = await fetch("/api/try/tender", { method: "POST" });
     const j = await res.json();
     if (!res.ok) throw new Error(j.error || "busy");
-    location.href = `/tender/${j.id}`;
+    loader.done("Opening the tender…");
+    setTimeout(() => (location.href = `/tender/${j.id}`), 450);
   } catch (e) {
+    loader.fail();
     btn.disabled = false;
-    btn.textContent = "Run a 5-Sprite tender";
     $("#try-note").textContent = `${e.message}.`;
   }
 });

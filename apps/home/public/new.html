@@ -65,6 +65,7 @@
   </main>
   <footer class="foot"><div class="wrap row"><span>Closed Door</span><span><a href="/">Home</a> · <a href="/verify">Verify</a></span></div></footer>
   <script type="module">
+    import { showLoader } from "/js/loader.js";
     const $ = (s) => document.querySelector(s);
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
     const usd = (c) => "$" + Math.round(c / 100).toLocaleString("en-US");
@@ -85,6 +86,7 @@
     $("#f").addEventListener("submit", async (ev) => {
       ev.preventDefault();
       $("#go").disabled = true; $("#go").textContent = "Sealing and booting a Sprite…";
+      const loader = showLoader({ title: "Sealing your floor", steps: ["Committing your floor (it stays on the home Sprite)", "Publishing the commitments to GitHub", "Asking the warden for a fresh Sprite", "Locking its network to api.sprites.dev", "Starting your room"], sub: "Your owner key appears next. Save it." });
       try {
         const r = await fetch("/api/try/custom", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ item: $("#item").value, description: $("#desc").value, targetCents: Math.round(Number($("#target").value) * 100), limitCents: Math.round(Number($("#floor").value) * 100), bot: $("#bot").value }) });
         const j = await r.json();
@@ -94,7 +96,9 @@
         $("#key").hidden = false;
         $("#key").innerHTML = `<p class="eyebrow" style="margin-top:18px">Your owner key · save it</p><div class="ownerkey">${esc(key)}</div><p class="small muted">It opens your sealed floor in the verifier (check #9). It's also saved in this browser.</p><a class="btn" href="/room/${encodeURIComponent(j.id)}">Watch your room →</a>`;
         $("#go").textContent = "Sealed ✓";
-      } catch (e) { $("#go").disabled = false; $("#go").textContent = "Seal & start the room →"; $("#note").textContent = e.message; }
+        loader.done("Sealed. Save your owner key.");
+        setTimeout(() => loader.hide(), 900); // stay on this page: the owner key must be seen and saved
+      } catch (e) { loader.fail(); $("#go").disabled = false; $("#go").textContent = "Seal & start the room →"; $("#note").textContent = e.message; }
     });
   </script>
 </body>
