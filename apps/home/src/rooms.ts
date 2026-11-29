@@ -1,0 +1,289 @@
+// Room manager (home Sprite): owns the Keeper sessions, the per-room job queues the room
+// Sprites poll, delivery to counterparties (bots or email), and closing via the warden.
+
+import { randomBytes } from "node:crypto";
+import { mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync } from "node:fs";
+import { spawn, type ChildProcess } from "node:child_process";
+import {
+  createMandate, Keeper, Transcript, Session, buildRecord, publicNumbersFrom, type KeyPair, type MandatePublic, type DealRecord, type Decision,
+} from "@closed-door/core";
+import { type Counterparty, type Listing, type NegotiatorEvent, type RoomJob, type Turn } from "@closed-door/agent";
+
+export interface Delivery {
+  /** Send our message to the counterparty (email etc). Bots are handled internally. */
+  deliver(room: Room, text: string): Promise<void>;
+}
+
+export interface WardenClient {
+  create(room: string, cap: string): Promise<{ ok: boolean; sprite?: string; error?: string }>;
+  close(room: string, head: string, outcome: string): Promise<DealRecord["manifest"] | undefined>;
+}
+
+export type RoomStatus = "starting" | "open" | "deal" | "walk" | "left" | "failed";
+
+export interface RoomEvent {
+  at: string;
+  kind: string;
+  data: Record<string, unknown>;
+}
+
+export class Room {
+  readonly id: string;
+  readonly cap: string;
+  readonly session: Session;
+  readonly listing: Listing;
+  readonly counterparty: { type: "bot"; bot: Counterparty } | { type: "email"; address: string; threadId?: string; subject?: string };
+  readonly tender?: string;
+  status: RoomStatus = "starting";
+  turns: Turn[] = [];
+  events: RoomEvent[] = [];
+  jobs: RoomJob[] = [];
+  waiters: Array<(j: RoomJob) => void> = [];
+  manifest?: DealRecord["manifest"];
+  sprite?: string;
+  priceCents: number | null = null;
+  createdAt = new Date().toISOString();
+  local?: ChildProcess;
+
+  constructor(o: { id: string; session: Session; listing: Listing; counterparty: Room["counterparty"]; tender?: string }) {
+    this.id = o.id;
+    this.cap = randomBytes(24).toString("base64url");
+    this.session = o.session;
+    this.listing = o.listing;
+    this.counterparty = o.counterparty;
+    this.tender = o.tender;
+  }
+
+  push(job: RoomJob) {
+    const w = this.waiters.shift();
+    if (w) w(job);
+    else this.jobs.push(job);
+  }
+
+  /** Long-poll for the next job (rooms call this through the connector). */
+  next(timeoutMs = 25_000): Promise<RoomJob> {
+    const j = this.jobs.shift();
+    if (j) return Promise.resolve(j);
+    return new Promise((resolve) => {
+      const t = setTimeout(() => {
+        this.waiters = this.waiters.filter((w) => w !== done);
+        resolve({ type: "idle" });
+      }, timeoutMs);
+      const done = (job: RoomJob) => { clearTimeout(t); resolve(job); };
+      this.waiters.push(done);
+    });
+  }
+
+  get open() {
+    return this.status === "starting" || this.status === "open";
+  }
+}
+
+export interface ManagerOptions {
+  dataDir: string;
+  kp: KeyPair;
+  warden: WardenClient | "local";
+  delivery: Delivery;
+  localRoomConfig?: (room: Room) => Record<string, unknown>; // local mode: how a child room process reaches us
+  onEvent?: (room: Room, e: RoomEvent) => void;
+  botDelayMs?: number;
+}
+
+export class RoomManager {
+  readonly rooms = new Map<string, Room>();
+  readonly o: ManagerOptions;
+
+  constructor(o: ManagerOptions) {
+    this.o = o;
+    for (const d of ["records", "secrets"]) mkdirSync(`${o.dataDir}/${d}`, { recursive: true });
+  }
+
+  emit(room: Room, kind: string, data: Record<string, unknown> = {}) {
+    const e = { at: new Date().toISOString(), kind, data };
+    room.events.push(e);
+    if (room.events.length > 500) room.events.shift();
+    this.o.onEvent?.(room, e);
+  }
+
+  /** Create a sealed mandate + session + room, start the room Sprite (or a local process). */
+  async createRoom(o: {
+    listing: Listing; targetCents: number; limitCents: number; currency?: string; side?: "seller" | "buyer"; rounds?: number;
+    counterparty: Room["counterparty"]; tender?: string; id?: string;
+  }): Promise<Room> {
+    const id = o.id ?? `r${Date.now().toString(36)}${randomBytes(2).toString("hex")}`;
+    const mandateId = `m-${id}`;
+    const { pub, sec } = createMandate({
+      mandateId, side: o.side ?? "seller", item: o.listing.item, currency: o.currency ?? "USD",
+      targetCents: o.targetCents, limitCents: o.limitCents, keeperKey: this.o.kp.publicKey, rounds: o.rounds ?? 6,
+    });
+    writeFileSync(`${this.o.dataDir}/secrets/${mandateId}.json`, JSON.stringify({ mandateId, ...sec }), { mode: 0o600 });
+    const session = new Session({ keeper: new Keeper(pub, sec, this.o.kp), kp: this.o.kp, transcript: new Transcript(id), publicNumbers: publicNumbersFrom(o.listing.description) });
+    const room = new Room({ id, session, listing: o.listing, counterparty: o.counterparty, tender: o.tender });
+    this.rooms.set(id, room);
+    this.emit(room, "created", { counterparty: o.counterparty.type === "bot" ? o.counterparty.bot.id : o.counterparty.address, cSched: pub.cSched, cLimit: pub.cLimit });
+
+    // The opening counter is queued before the room exists; the room picks it up on its first poll.
+    const open = session.open();
+    room.push({ type: "open", decision: open.decision, token: open.token });
+
+    if (this.o.warden === "local") {
+      this.#spawnLocal(room);
+      room.sprite = `local:${process.pid}`;
+      room.status = "open";
+    } else {
+      this.emit(room, "sprite-creating", { sprite: `cd-room-${id}` });
+      const r = await this.o.warden.create(id, room.cap);
+      if (!r.ok) {
+        room.status = "failed";
+        this.emit(room, "sprite-failed", { error: r.error });
+        return room;
+      }
+      room.sprite = r.sprite;
+      room.status = "open";
+      this.emit(room, "sprite-open", { sprite: r.sprite });
+    }
+    return room;
+  }
+
+  #spawnLocal(room: Room) {
+    const cfgPath = `${this.o.dataDir}/secrets/room-${room.id}.json`;
+    writeFileSync(cfgPath, JSON.stringify({ ...this.o.localRoomConfig!(room), room: room.id, cap: room.cap }), { mode: 0o600 });
+    const child = spawn(process.execPath, [new URL("../../room/src/main.ts", import.meta.url).pathname], {
+      env: { ...process.env, ROOM_CONFIG: cfgPath },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    child.stdout?.on("data", (d) => process.stdout.write(String(d)));
+    child.stderr?.on("data", (d) => { const s = String(d); if (!/ExperimentalWarning|--trace-warnings/.test(s)) process.stderr.write(s); });
+    room.local = child;
+  }
+
+  // ---- called by the room (through the connector) ----
+
+  hello(room: Room): { pub: MandatePublic; listing: Listing } {
+    return { pub: room.session.pub, listing: room.listing };
+  }
+
+  event(room: Room, e: NegotiatorEvent) {
+    // Drafts are shown live (the "blocked by the Leak Guard" moments are the point), but never parse raw text here.
+    this.emit(room, `agent:${e.kind}`, e.data as Record<string, unknown>);
+  }
+
+  decide(room: Room, claimed: { cents: number; quote: string } | null) {
+    if (!room.open) throw new Error(`room is ${room.status}`);
+    const r = room.session.decide(claimed);
+    this.emit(room, "keeper", { decision: r.decision, provenance: r.provenance, offer: r.offer });
+    return { decision: r.decision, token: r.token, provenance: r.provenance };
+  }
+
+  async send(room: Room, text: string, tokens: string[], meta?: Record<string, unknown>) {
+    const r = room.session.send(text, tokens, meta);
+    if (!r.ok) {
+      this.emit(room, "guard-block", { text, violations: r.guard.violations, reason: r.reason });
+      return { ok: false as const, violations: r.guard.violations, reason: r.reason };
+    }
+    room.turns.push({ from: "us", text });
+    this.emit(room, "sent", { text, entry: r.entry.entry.i, tokens: tokens.length });
+    const kind = (meta as { kind?: string } | undefined)?.kind;
+    if (kind === "close" || kind === "walk") {
+      room.status = kind === "close" ? "deal" : "walk";
+      room.priceCents = room.session.state.agreedCents;
+      void this.#finish(room, room.status);
+    }
+    void this.#deliver(room, text);
+    return { ok: true as const };
+  }
+
+  closeMeta(room: Room) { return room.session.closeMeta(); }
+  walkMeta(room: Room) { return room.session.walkMeta(); }
+
+  // ---- counterparty side ----
+
+  /** An inbound message from the counterparty (bot reply or email). */
+  inbound(room: Room, text: string) {
+    if (!room.open) return;
+    room.session.recordInbound(text, room.session.pub.side === "seller" ? "buyer" : "seller");
+    const history = [...room.turns];
+    room.turns.push({ from: "them", text });
+    this.emit(room, "inbound", { text });
+    room.push({ type: "inbound", text, history });
+  }
+
+  async #deliver(room: Room, text: string) {
+    try {
+      if (room.counterparty.type === "email") {
+        await this.o.delivery.deliver(room, text);
+        return;
+      }
+      if (!room.open) return;
+      await new Promise((r) => setTimeout(r, this.o.botDelayMs ?? 800));
+      const reply = await room.counterparty.bot.next(room.turns);
+      if (reply === null) return this.leave(room);
+      this.inbound(room, reply);
+    } catch (e) {
+      this.emit(room, "delivery-error", { error: String(e) });
+    }
+  }
+
+  /** Counterparty left: we sign a walk entry ourselves (no model involved) so the seed is revealed. */
+  leave(room: Room) {
+    if (!room.open) return;
+    const r = room.session.send("The other party left. Closing this room.", [], room.session.walkMeta());
+    if (r.ok) room.turns.push({ from: "us", text: "The other party left. Closing this room." });
+    room.status = "left";
+    void this.#finish(room, "left");
+  }
+
+  async #finish(room: Room, outcome: string) {
+    room.push({ type: "closed" });
+    this.emit(room, "closing", { outcome });
+    try {
+      if (this.o.warden !== "local") {
+        room.manifest = await this.o.warden.close(room.id, room.session.transcript.head, outcome);
+        this.emit(room, "manifest", { checkpointId: room.manifest?.body.checkpointId, sprite: room.manifest?.body.sprite });
+      } else {
+        room.local?.kill();
+      }
+    } catch (e) {
+      this.emit(room, "warden-error", { error: String(e) });
+    }
+    this.saveRecord(room);
+    this.emit(room, "closed", { outcome, priceCents: room.priceCents });
+  }
+
+  record(room: Room): DealRecord {
+    return buildRecord(room.id, room.counterparty.type === "email" ? "email" : "email", [room.session], room.manifest);
+  }
+
+  saveRecord(room: Room) {
+    writeFileSync(`${this.o.dataDir}/records/${room.id}.json`, JSON.stringify(this.record(room)));
+  }
+
+  loadRecord(id: string): DealRecord | null {
+    const live = this.rooms.get(id);
+    if (live) return this.record(live);
+    const p = `${this.o.dataDir}/records/${id.replace(/[^a-z0-9-]/gi, "")}.json`;
+    return existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : null;
+  }
+
+  listRecords(): string[] {
+    return readdirSync(`${this.o.dataDir}/records`).filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5));
+  }
+}
+
+export function summarize(room: Room) {
+  return {
+    id: room.id,
+    status: room.status,
+    item: room.listing.item,
+    sprite: room.sprite,
+    counterparty: room.counterparty.type === "bot" ? room.counterparty.bot.id : "email",
+    tender: room.tender,
+    priceCents: room.priceCents,
+    createdAt: room.createdAt,
+    turns: room.turns.length,
+    lastPriceCents: room.session.state.lastPriceCents,
+    commitments: { cSched: room.session.pub.cSched, cLimit: room.session.pub.cLimit },
+  };
+}
+
+export type { Decision };
