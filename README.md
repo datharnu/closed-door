@@ -17,7 +17,7 @@
   <a href="https://cd-home-bjzez.sprites.app"><img alt="Watch a live room" src="https://img.shields.io/badge/watch%20a%20live%20room-fresh%20Sprite%20per%20deal-2F4FA2?style=flat-square"></a>
   <a href="#closed-door-bench"><img alt="Floor leaks" src="https://img.shields.io/badge/floor%20leaks-0%2F60%20on%203%20models-1F7A52?style=flat-square"></a>
   <a href="#verify"><img alt="Verifier" src="https://img.shields.io/badge/verifier-independent%2C%20in%20your%20browser-1B2130?style=flat-square"></a>
-  <a href="#repository"><img alt="Tests" src="https://img.shields.io/badge/tests-55%20passing-1B2130?style=flat-square"></a>
+  <a href="https://github.com/datharnu/closed-door/actions/workflows/test.yml"><img alt="Tests" src="https://img.shields.io/github/actions/workflow/status/datharnu/closed-door/test.yml?branch=main&label=tests%20(55)&style=flat-square"></a>
   <a href="https://fly.io"><img alt="Built on Fly.io Sprites" src="https://img.shields.io/badge/built%20on-Fly.io%20Sprites-7C3AED?style=flat-square"></a>
 </p>
 
@@ -53,7 +53,7 @@ Built for Fly.io Hacksgiving 2026, from scratch, during the week.
 5. **Run your own deal.** On [/new](https://cd-home-bjzez.sprites.app/new), price an item from real eBay sales (Apify), seal your own floor, and get an owner key; paste it on the verify page to open your commitment (check #9).
 6. **Run a sealed tender.** Five buyer agents in five Sprites at once, one sealed floor; the first binding accept wins (see the tender rule under Honest claims).
 
-From a clone, no keys needed: `npm ci && npm test` (38 tests, including property tests) and `node verify/cli.mjs <record.json>`.
+From a clone, no keys needed, on Node 22.18 or newer (`nvm use` reads `.nvmrc`): `npm ci && npm test` (55 tests, including property tests; [CI runs them on every push](https://github.com/datharnu/closed-door/actions/workflows/test.yml)) and `node verify/cli.mjs <record.json>`.
 
 ## The problem
 
