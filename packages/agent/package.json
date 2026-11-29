@@ -1,0 +1,6 @@
+{
+  "name": "@closed-door/agent",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" }
+}

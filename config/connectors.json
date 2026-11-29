@@ -1,0 +1,15 @@
+{
+  "org": "odunayo",
+  "gateway": "https://api.sprites.dev/v1/gateway",
+  "connections": {
+    "ollama": "949Rf3VnCO4xyxyMYICi8w",
+    "openrouter": "J5rxMu1ux4CHhusf9oW7iA",
+    "agentmail": "LzpqZtCjgIMaeV2p2TcpnQ",
+    "apify": "9SNVN44G0OEkawSeV2AsOQ",
+    "github": "aWVspedlZr9TvsKYrBzJhQ",
+    "pinecone": "owXTbo31042amRuK4DCu1w",
+    "box": "BVf7MfTuo4YcBb-TyKscww",
+    "typesafe": null,
+    "gemini": "2q-S0UmZNLBQfsH4v6pauw"
+  }
+}
