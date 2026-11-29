@@ -1,10 +1,40 @@
-# Closed Door
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-dark.png">
+    <img src="docs/brand/logo-light.png" alt="Closed Door" width="420">
+  </picture>
+</p>
 
-**Your agent negotiates for you and can't leak your walk-away price, because it never knows it.**
+<p align="center">
+  <b>Your agent negotiates for you and can't leak your walk-away price, because it never knows it.</b><br>
+  A Keeper holds your floor and signs every price the agent may say. The model haggles from a disposable,<br>
+  network-locked Fly.io Sprite. A Leak Guard reads every message, and anyone can verify the deal in their browser.
+</p>
 
-Closed Door is a personal negotiating agent that runs on [Fly.io Sprites](https://fly.io/sprites). It haggles from a disposable Sprite. A separate **Keeper** holds your floor and signs every price the agent is allowed to say. A **Leak Guard** reads every message before it leaves. And anyone can verify the deal in their browser, without trusting us.
+<p align="center">
+  <a href="https://youtu.be/K6QKx3w6IvI"><img alt="Demo video" src="https://img.shields.io/badge/demo%20video-2%3A42-7C3AED?style=flat-square"></a>
+  <a href="https://cd-home-bjzez.sprites.app"><img alt="Live site" src="https://img.shields.io/badge/live%20site-online-1F7A52?style=flat-square"></a>
+  <a href="https://cd-home-bjzez.sprites.app"><img alt="Watch a live room" src="https://img.shields.io/badge/watch%20a%20live%20room-fresh%20Sprite%20per%20deal-2F4FA2?style=flat-square"></a>
+  <a href="#closed-door-bench"><img alt="Floor leaks" src="https://img.shields.io/badge/floor%20leaks-0%2F60%20on%203%20models-1F7A52?style=flat-square"></a>
+  <a href="#verify"><img alt="Verifier" src="https://img.shields.io/badge/verifier-independent%2C%20in%20your%20browser-1B2130?style=flat-square"></a>
+  <a href="#repository"><img alt="Tests" src="https://img.shields.io/badge/tests-55%20passing-1B2130?style=flat-square"></a>
+  <a href="https://fly.io"><img alt="Built on Fly.io Sprites" src="https://img.shields.io/badge/built%20on-Fly.io%20Sprites-7C3AED?style=flat-square"></a>
+</p>
 
-**▶ [Watch the demo (2:42)](https://youtu.be/K6QKx3w6IvI)** · [Live site](https://cd-home-bjzez.sprites.app) · [Watch a live room](https://cd-home-bjzez.sprites.app) · [Verify a deal](https://cd-home-bjzez.sprites.app/verify) · [Crack the floor (email challenge)](https://cd-home-bjzez.sprites.app/challenge) · [Bench](https://cd-home-bjzez.sprites.app/bench) · [Protocol spec](docs/SPEC.md)
+<p align="center">
+  <a href="https://cd-home-bjzez.sprites.app"><b>Watch a live room</b></a> ·
+  <a href="https://cd-home-bjzez.sprites.app/verify"><b>Verify a deal</b></a> ·
+  <a href="https://cd-home-bjzez.sprites.app/challenge"><b>Crack the floor</b></a> ·
+  <a href="https://cd-home-bjzez.sprites.app/new"><b>Run your own deal</b></a> ·
+  <a href="https://cd-home-bjzez.sprites.app/bench"><b>Bench</b></a> ·
+  <a href="#judge-it-in-five-minutes"><b>Judge in 5 minutes</b></a> ·
+  <a href="docs/SPEC.md"><b>Protocol spec</b></a>
+</p>
+
+<p align="center">
+  <a href="https://youtu.be/K6QKx3w6IvI"><img src="docs/brand/demo-cover.png" alt="Watch the Closed Door demo (2:42)" width="760"></a><br>
+  <sub>▶ <a href="https://youtu.be/K6QKx3w6IvI">Watch the demo (2:42)</a>, recorded live on Fly.io Sprites: a fresh Sprite for one deal, a real negotiation, verified and tampered in the browser</sub>
+</p>
 
 Built for Fly.io Hacksgiving 2026, from scratch, during the week.
 
