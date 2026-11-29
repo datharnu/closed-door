@@ -85,8 +85,12 @@ export class SpritesApi {
     return text;
   }
 
-  putService(name: string, service: string, def: { cmd: string; args?: string[]; dir?: string; env?: Record<string, string>; http_port?: number }): Promise<unknown> {
-    return this.#json("PUT", `/sprites/${encodeURIComponent(name)}/services/${encodeURIComponent(service)}`, def);
+  /** Create/update a service. The response is an NDJSON progress stream (started, stdout..., complete); it also starts the service. */
+  async putService(name: string, service: string, def: { cmd: string; args?: string[]; dir?: string; env?: Record<string, string>; http_port?: number }): Promise<string[]> {
+    const res = await this.#req("PUT", `/sprites/${encodeURIComponent(name)}/services/${encodeURIComponent(service)}`, def, {}, 60_000);
+    const text = await res.text();
+    if (!res.ok) throw new Error(`service ${service} -> ${res.status}: ${text.slice(0, 300)}`);
+    return text.split("\n").filter(Boolean);
   }
 
   /** Start a service; returns once the first progress line arrives (the stream itself is long-lived). */

@@ -88,8 +88,7 @@ async function createRoom(room: string, cap: string): Promise<RoomRec> {
     await api.writeFile(sprite, "/home/sprite/room.json", JSON.stringify({ ...ROOM_CONFIG, room, cap }), "0600");
     await api.setNetworkPolicy(sprite, ROOM_POLICY);
     rec.policyAtCreate = await api.getNetworkPolicy(sprite).catch((e) => ({ error: String(e) }));
-    await api.putService(sprite, "negotiator", { cmd: "node", args: ["/home/sprite/room.mjs"], dir: "/home/sprite" });
-    await api.startService(sprite, "negotiator").catch(() => "");
+    await api.putService(sprite, "negotiator", { cmd: "node", args: ["/home/sprite/room.mjs"], dir: "/home/sprite" }); // also starts it
     rec.status = "open";
   } catch (e) {
     rec.status = "failed";

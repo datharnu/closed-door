@@ -10,6 +10,12 @@
     "pinecone": "owXTbo31042amRuK4DCu1w",
     "box": "BVf7MfTuo4YcBb-TyKscww",
     "typesafe": null,
-    "gemini": "2q-S0UmZNLBQfsH4v6pauw"
+    "gemini": "2q-S0UmZNLBQfsH4v6pauw",
+    "mandate": "QWV19VMU9lyG0MrlKPJ4sg",
+    "warden": "L0eIppEIwfByHemRSbRY_A"
+  },
+  "sprites": {
+    "home": "https://cd-home-bjzez.sprites.app",
+    "warden": "https://cd-warden-bjzez.sprites.app"
   }
 }
