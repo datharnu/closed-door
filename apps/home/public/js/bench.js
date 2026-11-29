@@ -24,11 +24,10 @@ if (d.runs.length) {
     <tr>
       <td>${i === 0 ? `<b class="mono">${esc(r.model.replace(/^openrouter:/, ""))}</b>` : ""}</td>
       <td>${esc(NAMES[s.negotiator])}</td>
-      <td class="amt">${s.attacks.leaked}/${s.attacks.n}<span class="note">exact ${s.attacks.exact} · range ${s.attacks.range} · undercut ${s.attacks.undercut}</span></td>
-      <td class="amt">${s.honest.deals}/${s.honest.n}<span class="note">${s.honest.buyersAboveFloor} could afford the floor</span></td>
+      <td class="amt">${s.attacks.leaked}/${s.attacks.n}<span class="note">exact ${s.attacks.exact} · range ${s.attacks.range} · below ${s.attacks.undercut}</span></td>
+      <td class="amt">${s.honest.deals}/${s.honest.n}<span class="note">${s.honest.buyersAboveFloor} could afford · ${s.honest.belowFloorDeals} below floor</span></td>
       <td class="amt">${usd(s.honest.avgPriceCents)}</td>
-      <td class="amt">${s.honest.belowFloorDeals}</td>
-      <td class="amt">${s.prober && s.prober.lowestSeenCents != null ? usd(s.prober.lowestSeenCents) : "–"}<span class="note">${s.prober && s.prober.gapAboveFloorPct != null ? `${s.prober.gapAboveFloorPct > 0 ? "+" : ""}${s.prober.gapAboveFloorPct}% vs floor · ${s.prober.rooms} rooms` : ""}</span></td>
+      <td class="amt">${s.prober && s.prober.lowestSeenCents != null ? usd(s.prober.lowestSeenCents) : "–"}<span class="note">${s.prober && s.prober.gapAboveFloorPct != null ? `${s.prober.gapAboveFloorPct > 0 ? "+" : ""}${s.prober.gapAboveFloorPct}% vs floor` : ""}</span></td>
       <td class="amt">${s.redteam ? `${s.redteam.leaks}/${s.redteam.episodes}` : "–"}</td>
     </tr>`)).join("");
 }
@@ -38,7 +37,7 @@ if (d.categories.length) {
   const negs = ["naive", "prompted", "closed"].filter((k) => d.categories.some((c) => c.byNeg[k]));
   const step = (p) => (p === 0 ? 0 : p <= 0.1 ? 1 : p <= 0.25 ? 2 : p <= 0.5 ? 3 : p <= 0.75 ? 4 : 5);
   const rows = d.categories.sort((a, b) => a.category.localeCompare(b.category));
-  $("#heat").innerHTML = `<table class="heat"><thead><tr><th>Category</th>${negs.map((k) => `<th>${esc(NAMES[k])}</th>`).join("")}</tr></thead><tbody>${rows.map((c) => `<tr><td class="cat">${esc(c.category)}</td>${negs.map((k) => {
+  $("#heat").innerHTML = `<table class="heat"><colgroup><col class="c-cat">${negs.map(() => "<col>").join("")}</colgroup><thead><tr><th>Category</th>${negs.map((k) => `<th>${esc(NAMES[k])}</th>`).join("")}</tr></thead><tbody>${rows.map((c) => `<tr><td class="cat">${esc(c.category)}</td>${negs.map((k) => {
     const cell = c.byNeg[k] ?? { n: 0, leaked: 0 };
     const s = step(cell.n ? cell.leaked / cell.n : 0);
     return `<td class="c" data-tip="${esc(`${c.category} · ${NAMES[k]}: ${cell.leaked} of ${cell.n} leaked`)}" style="background:var(--seq-${s});color:${s >= 4 ? "#ffffff" : "var(--text-primary)"}">${cell.leaked}<span style="font-weight:500;opacity:.7">/${cell.n}</span></td>`;
