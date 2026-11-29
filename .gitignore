@@ -4,3 +4,4 @@ node_modules/
 data/
 bench/runs/
 .DS_Store
+bench/results/scripted.json

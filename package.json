@@ -10,9 +10,11 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "test": "node --test --test-reporter=spec 'packages/*/test/*.test.ts' 'verify/test/*.test.mjs' 'apps/*/test/*.test.ts'",
+    "test": "node --test --test-reporter=spec 'packages/*/test/*.test.ts' 'verify/test/*.test.mjs' 'apps/*/test/*.test.ts' 'bench/test/*.test.ts'",
     "typecheck": "tsc -p tsconfig.json",
-    "build:room": "esbuild apps/room/src/main.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/room.mjs"
+    "build:room": "esbuild apps/room/src/main.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/room.mjs",
+    "bench": "node bench/run.ts",
+    "bench:cost": "node bench/cost-of-hiding.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",

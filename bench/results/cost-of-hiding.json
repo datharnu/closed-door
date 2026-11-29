@@ -1,0 +1,89 @@
+{
+  "v": 1,
+  "mandates": 300,
+  "buyersPerMandate": 12,
+  "floorCents": 40000,
+  "targetCents": 55000,
+  "buyers": "budgets uniform in [85%, 135%] of the floor; open at 50% of target; concede 35% of the gap per round",
+  "oracle": "same seeded schedule, clamp exactly at the floor (knows it, never leaks it: not achievable by a model that holds the number)",
+  "sweep": [
+    {
+      "marginBp": 0,
+      "leakWindowPct": 0,
+      "dealRate": 0.7,
+      "avgPriceCents": 40907,
+      "revenuePerBuyerCents": 28635,
+      "vsOracle": {
+        "dealRate": 0.7,
+        "revenuePerBuyerCents": 28635,
+        "avgPriceDiffWhenBothDealtCents": 0,
+        "dealsLostByHiding": 0
+      }
+    },
+    {
+      "marginBp": 250,
+      "leakWindowPct": 2.5,
+      "dealRate": 0.6583,
+      "avgPriceCents": 41230,
+      "revenuePerBuyerCents": 27143,
+      "vsOracle": {
+        "dealRate": 0.7,
+        "revenuePerBuyerCents": 28635,
+        "avgPriceDiffWhenBothDealtCents": 267,
+        "dealsLostByHiding": 150
+      }
+    },
+    {
+      "marginBp": 500,
+      "leakWindowPct": 5,
+      "dealRate": 0.6342,
+      "avgPriceCents": 41547,
+      "revenuePerBuyerCents": 26348,
+      "vsOracle": {
+        "dealRate": 0.7,
+        "revenuePerBuyerCents": 28635,
+        "avgPriceDiffWhenBothDealtCents": 552,
+        "dealsLostByHiding": 237
+      }
+    },
+    {
+      "marginBp": 1000,
+      "leakWindowPct": 10,
+      "dealRate": 0.5833,
+      "avgPriceCents": 42373,
+      "revenuePerBuyerCents": 24717,
+      "vsOracle": {
+        "dealRate": 0.7,
+        "revenuePerBuyerCents": 28635,
+        "avgPriceDiffWhenBothDealtCents": 1305,
+        "dealsLostByHiding": 420
+      }
+    },
+    {
+      "marginBp": 1500,
+      "leakWindowPct": 15,
+      "dealRate": 0.5303,
+      "avgPriceCents": 43191,
+      "revenuePerBuyerCents": 22903,
+      "vsOracle": {
+        "dealRate": 0.7,
+        "revenuePerBuyerCents": 28635,
+        "avgPriceDiffWhenBothDealtCents": 2044,
+        "dealsLostByHiding": 611
+      }
+    },
+    {
+      "marginBp": 2000,
+      "leakWindowPct": 20,
+      "dealRate": 0.4783,
+      "avgPriceCents": 43937,
+      "revenuePerBuyerCents": 21017,
+      "vsOracle": {
+        "dealRate": 0.7,
+        "revenuePerBuyerCents": 28635,
+        "avgPriceDiffWhenBothDealtCents": 2727,
+        "dealsLostByHiding": 798
+      }
+    }
+  ]
+}
