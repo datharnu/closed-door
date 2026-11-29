@@ -29,7 +29,7 @@ export type Decision =
   | { type: "counter"; kind: "counter" | "final"; priceCents: number; round: number }
   | { type: "restate"; priceCents: number; round: number }
   | { type: "accept"; priceCents: number; round: number }
-  | { type: "walk"; reason: "final-rejected" | "budget"; lastPriceCents: number | null };
+  | { type: "walk"; reason: "final-rejected" | "budget" | "sold-elsewhere" | "closed"; lastPriceCents: number | null };
 
 export function newRoom(room: string): RoomState {
   return { room, round: -1, proposals: 0, status: "new", lastPriceCents: null, agreedCents: null };
@@ -99,6 +99,12 @@ export class Keeper {
       state: { ...state, proposals, round: nextRound, lastPriceCents: next },
       decision: { type: "counter", kind, priceCents: next, round: nextRound },
     };
+  }
+
+  /** End an open room without a deal (e.g. a sealed tender sold in another room). States no price. */
+  end(state: RoomState, reason: "sold-elsewhere" | "closed"): { state: RoomState; decision: Decision } {
+    if (state.status !== "open") throw new Error(`room ${state.room} is ${state.status}`);
+    return { state: { ...state, status: "walked" }, decision: { type: "walk", reason, lastPriceCents: state.lastPriceCents } };
   }
 
   /** Mint the signed token that authorizes the decision's price, bound to the transcript head. */

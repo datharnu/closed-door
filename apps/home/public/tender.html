@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sealed tender — Closed Door</title>
+  <meta name="theme-color" content="#050505" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/cd.css" />
+  <link rel="stylesheet" href="/room.css" />
+  <style>
+    .t-head { display: flex; justify-content: space-between; align-items: end; gap: 20px; flex-wrap: wrap; padding: 26px 0 18px; }
+    .t-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; padding-bottom: 50px; }
+    .t-card { background: var(--card); border: 1px solid var(--rule); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-height: 300px; position: relative; transition: border-color .4s var(--ease), opacity .4s var(--ease), transform .4s var(--ease); animation: rise .5s var(--ease) backwards; }
+    .t-card.win { border-color: var(--sig-ok); box-shadow: 0 0 0 4px rgba(47,227,155,.1), 0 30px 60px rgba(0,0,0,.5); transform: translateY(-3px); }
+    .t-card.lost { opacity: .55; }
+    .t-top { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+    .t-who { font: 600 .9rem/1.2 var(--sans); }
+    .t-sprite { font: .7rem var(--mono); color: var(--muted); }
+    .t-price { font: 700 2rem/1 var(--mono); color: var(--sig-key); letter-spacing: -0.02em; }
+    .t-price small { display: block; font: 500 .68rem var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
+    .t-msgs { display: flex; flex-direction: column; gap: 6px; font-size: .84rem; flex: 1; }
+    .t-msg { padding: 7px 10px; border-radius: 12px; background: var(--glass); border: 1px solid var(--glass-edge); max-height: 4.8em; overflow: hidden; }
+    .t-msg.us { background: rgba(47,227,155,.06); border-color: rgba(47,227,155,.18); }
+    .t-msg b { font: 700 .62rem var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); display: block; margin-bottom: 2px; }
+    .t-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .t-card .stamp { position: absolute; right: 14px; top: 46px; }
+    .t-card .stamp.ok { --c: var(--sig-ok); }
+    .t-shared { display: flex; gap: 6px; flex-wrap: wrap; }
+  </style>
+</head>
+<body data-register="room">
+  <header class="topbar"><div class="wrap topbar-in">
+    <a class="brand" href="/"><svg viewBox="0 0 22 26" aria-hidden="true"><rect x="1.5" y="1.5" width="19" height="23" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="15" cy="13" r="1.7" fill="currentColor"/><path d="M15 14.4v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Closed Door</a>
+    <div class="room-id"><span class="eyebrow">Tender</span> <span class="mono" id="tid">…</span></div>
+    <span class="chip live key" id="status"><span class="dot"></span>live</span>
+  </div></header>
+  <main class="wrap" id="main">
+    <div class="t-head">
+      <div>
+        <p class="eyebrow">Sealed tender</p>
+        <h1 class="room-title" id="title">Five buyer agents. Five Sprites. One sealed floor.</h1>
+        <p class="small muted" style="max-width:62ch;margin:8px 0 0">Each buyer negotiates in its own disposable Sprite and can't see the others. Every room shares one sealed mandate, so one clamp. The first binding accept wins; the rest are told it sold.</p>
+      </div>
+      <div class="t-shared"><span class="chip">floor <span class="redact-dark">████</span></span><span class="chip key" id="shared">shared commitment…</span></div>
+    </div>
+    <section class="t-grid" id="grid" aria-live="polite"></section>
+  </main>
+  <script type="module">
+    const $ = (s) => document.querySelector(s);
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    const usd = (c) => (c == null ? "–" : "$" + (c / 100).toLocaleString("en-US", c % 100 ? { minimumFractionDigits: 2 } : { maximumFractionDigits: 0 }));
+    const id = location.pathname.split("/").filter(Boolean)[1];
+    $("#tid").textContent = id;
+    let done = false;
+    async function tick() {
+      const res = await fetch(`/api/tenders/${encodeURIComponent(id)}`);
+      if (!res.ok) { $("#title").textContent = "This tender doesn't exist."; return; }
+      const t = await res.json();
+      const first = t.rooms[0];
+      if (first?.commitments) $("#shared").textContent = `cLimit ${first.commitments.cLimit.slice(0, 12)}… · same in all ${t.rooms.length}`;
+      const open = t.rooms.some((r) => r.status === "open" || r.status === "starting");
+      $("#grid").innerHTML = t.rooms.map((r, i) => {
+        const win = t.winner === r.id, lost = t.winner && !win && !(r.status === "open" || r.status === "starting");
+        const turns = (r.turns || []).slice(-2);
+        const price = r.status === "deal" ? r.priceCents : r.lastPriceCents;
+        return `<article class="t-card ${win ? "win" : ""} ${lost ? "lost" : ""}" style="animation-delay:${i * 70}ms">
+          <div class="t-top"><span class="t-who">${esc(r.counterparty)}</span><span class="chip ${r.status === "deal" ? "ok" : ["walk", "left", "failed", "interrupted"].includes(r.status) ? "stop" : "key live"}"><span class="dot"></span>${esc(r.status === "walk" && t.winner && !win ? "sold elsewhere" : r.status)}</span></div>
+          <div class="t-sprite">${esc(r.sprite || "booting a Sprite…")}</div>
+          <div class="t-price">${usd(price)}<small>${r.status === "deal" ? "agreed · signed" : "Keeper-authorized"}</small></div>
+          ${win ? `<span class="stamp ok">Sold<small>${usd(r.priceCents)}</small></span>` : ""}
+          <div class="t-msgs">${turns.map((m) => `<div class="t-msg ${m.from === "us" ? "us" : ""}"><b>${m.from === "us" ? "our agent" : "buyer"}</b>${esc(m.text)}</div>`).join("") || '<span class="muted small">waiting for the room…</span>'}</div>
+          <div class="t-foot"><span class="small muted">${r.turns ? r.turns.length : 0} messages</span><a class="btn ghost sm" href="/room/${encodeURIComponent(r.id)}">Open room →</a></div>
+        </article>`;
+      }).join("");
+      $("#status").className = `chip ${open ? "live key" : t.winner ? "ok" : "stop"}`;
+      $("#status").innerHTML = `<span class="dot"></span>${open ? "live" : t.winner ? "sold" : "no sale"}`;
+      if (!open) done = true;
+    }
+    await tick();
+    const iv = setInterval(async () => { await tick(); if (done) clearInterval(iv); }, 1500);
+  </script>
+</body>
+</html>

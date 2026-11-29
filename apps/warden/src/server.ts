@@ -24,7 +24,7 @@ const ROOM_TOKEN = need("ROOM_TOKEN");
 const DOOR = need("DOOR");
 const ROOM_CONFIG = JSON.parse(need("ROOM_CONFIG")) as Record<string, unknown>; // gateway + connector ids for rooms
 const BUNDLE_PATH = env.ROOM_BUNDLE ?? new URL("../../../dist/room.mjs", import.meta.url).pathname;
-const RETAIN = Number(env.RETAIN_CLOSED ?? 8); // closed rooms kept (cold, free) so their checkpoints stay inspectable
+const RETAIN = Number(env.RETAIN_CLOSED ?? 3); // closed rooms kept (cold, free) so their checkpoints stay inspectable
 const OPEN_TTL_MS = Number(env.OPEN_TTL_MIN ?? 90) * 60_000; // home closes quiet email rooms after 20 min
 const PORT = Number(env.PORT ?? 8080);
 

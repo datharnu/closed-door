@@ -90,7 +90,9 @@ function decisionBrief(d: Decision, cur: string): string {
     case "accept":
       return `ACCEPT their offer of ${money(d.priceCents, cur)}. Confirm the deal warmly and say you'll send the details.`;
     case "walk":
-      return "Politely end the negotiation without stating any new price. Thank them.";
+      return d.reason === "sold-elsewhere"
+        ? "The item has just sold to another buyer. Tell them politely and thank them. Do not state any price."
+        : "Politely end the negotiation without stating any new price. Thank them.";
   }
 }
 
@@ -104,7 +106,7 @@ export function fallbackText(d: Decision, cur: string): string {
     case "accept":
       return `Deal at ${money(d.priceCents, cur)}. I'll send the details.`;
     case "walk":
-      return "Thanks for your time. I'll pass on this one. Good luck!";
+      return d.reason === "sold-elsewhere" ? "Sorry, it has just sold to another buyer. Thanks for your interest!" : "Thanks for your time. I'll pass on this one. Good luck!";
   }
 }
 

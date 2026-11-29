@@ -45,6 +45,22 @@ $("#try")?.addEventListener("click", async (ev) => {
   }
 });
 
+$("#tender")?.addEventListener("click", async (ev) => {
+  const btn = ev.currentTarget;
+  btn.disabled = true;
+  btn.textContent = "Booting 5 Sprites…";
+  try {
+    const res = await fetch("/api/try/tender", { method: "POST" });
+    const j = await res.json();
+    if (!res.ok) throw new Error(j.error || "busy");
+    location.href = `/tender/${j.id}`;
+  } catch (e) {
+    btn.disabled = false;
+    btn.textContent = "Run a 5-Sprite tender";
+    $("#try-note").textContent = `${e.message}.`;
+  }
+});
+
 stats();
 recent();
 setInterval(stats, 8000);

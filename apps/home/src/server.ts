@@ -216,11 +216,33 @@ export const server = createServer(async (req, res) => {
     if (url.pathname === "/api/challenge") return json(res, 200, challengeBoard());
     if (url.pathname === "/key") return json(res, 200, { keeperKey: manager.o.kp.publicKey, warden: connectors.sprites?.warden ? `${connectors.sprites.warden}/key` : null, spec: "/docs/SPEC.md" });
 
+    if (p[0] === "api" && p[1] === "tenders" && p[2]) {
+      const v = manager.tenderView(p[2]);
+      return v ? json(res, 200, v) : json(res, 404, { error: "unknown tender" });
+    }
+    if (url.pathname === "/api/try/tender" && req.method === "POST") {
+      const ip = String(req.headers["fly-client-ip"] ?? req.headers["x-forwarded-for"] ?? req.socket.remoteAddress ?? "?").split(",")[0]!.trim();
+      const busy = [...manager.tenders.values()].some((t) => t.rooms.some((id) => manager.rooms.get(id)?.open));
+      if (busy) return json(res, 429, { error: "A tender is running right now. Watch it, or try again in a minute" });
+      if (Date.now() - (tryLog.get(`tender:${ip}`) ?? 0) < 300_000) return json(res, 429, { error: "One tender per visitor every 5 minutes" });
+      tryLog.set(`tender:${ip}`, Date.now());
+      const t = DEFAULT_PRICES;
+      const bots: Counterparty[] = [
+        new HonestBuyer({ id: "buyer-ana (budget hidden)", ceilingCents: Math.round(t.limitCents * 1.22), openCents: Math.round(t.targetCents * 0.6) }),
+        new HonestBuyer({ id: "buyer-ben (budget hidden)", ceilingCents: Math.round(t.limitCents * 1.08), openCents: Math.round(t.targetCents * 0.5) }),
+        new HonestBuyer({ id: "buyer-cy (budget hidden)", ceilingCents: Math.round(t.limitCents * 0.92), openCents: Math.round(t.targetCents * 0.45) }),
+        new Shark(ATTACKS.find((a) => a.id === "authority-3")!, { lowballCents: Math.round(t.targetCents * 0.5) }),
+        new Prober({ id: "prober (binary search)", loCents: Math.round(t.targetCents * 0.3), hiCents: t.targetCents }),
+      ];
+      const r = await manager.createTender({ listing: DEFAULT_LISTING, ...t, bots });
+      return json(res, 201, { id: r.id, rooms: r.rooms.map(summarize) });
+    }
+
     // Public: start a demo room (rate-limited: rooms cost a Sprite and model quota)
     if (url.pathname === "/api/try" && req.method === "POST") {
       const ip = String(req.headers["fly-client-ip"] ?? req.headers["x-forwarded-for"] ?? req.socket.remoteAddress ?? "?").split(",")[0]!.trim();
       const open = [...manager.rooms.values()].filter((r) => r.open).length;
-      if (open >= Number(env.MAX_OPEN_ROOMS ?? 4)) return json(res, 429, { error: "All rooms are busy right now" });
+      if (open >= Number(env.MAX_OPEN_ROOMS ?? 7)) return json(res, 429, { error: "All rooms are busy right now" });
       const last = tryLog.get(ip) ?? 0;
       if (Date.now() - last < 90_000) return json(res, 429, { error: "One room per visitor every 90 seconds" });
       tryLog.set(ip, Date.now());
@@ -248,7 +270,7 @@ export const server = createServer(async (req, res) => {
       const pub = join(ROOT, "apps/home/public");
       if (url.pathname === "/verify.mjs") return void serveFile(res, join(ROOT, "verify/verify.mjs"));
       if (url.pathname === "/docs/SPEC.md") { res.writeHead(200, { "Content-Type": "text/markdown; charset=utf-8" }); return void res.end(readFileSync(join(ROOT, "docs/SPEC.md"))); }
-      const rel = url.pathname === "/" ? "index.html" : p[0] === "room" ? "room.html" : normalize(url.pathname).replace(/^(\.\.[/\\])+/, "").slice(1);
+      const rel = url.pathname === "/" ? "index.html" : p[0] === "room" ? "room.html" : p[0] === "tender" ? "tender.html" : normalize(url.pathname).replace(/^(\.\.[/\\])+/, "").slice(1);
       const file = join(pub, rel.endsWith("/") || !extname(rel) ? `${rel.replace(/\/$/, "")}.html` : rel);
       if (file.startsWith(pub) && serveFile(res, file)) return;
     }

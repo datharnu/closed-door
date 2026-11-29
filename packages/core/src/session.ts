@@ -109,6 +109,14 @@ export class Session {
     return { decision: r.decision, token: this.keeper.token(this.state, r.decision, this.transcript.head), provenance, offer };
   }
 
+  /** End the room without a deal (no price stated). The caller still sends a walk entry. */
+  end(reason: "sold-elsewhere" | "closed"): DecideResult {
+    const r = this.keeper.end(this.state, reason);
+    this.state = r.state;
+    this.#pendingOffer = null;
+    return { decision: r.decision, token: null, provenance: null, offer: null };
+  }
+
   /** Guard-check and append an outbound message. Tokens must be ours and bound to the current head. */
   send(text: string, tokens: string[], meta?: Record<string, unknown>): SendResult {
     const authorized: { cents: number; kind: PriceToken["kind"] }[] = [];

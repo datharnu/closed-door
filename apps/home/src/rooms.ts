@@ -207,6 +207,34 @@ export class RoomManager {
     room.local = child;
   }
 
+  /** Sealed tender: one seller mandate, several buyer agents, each pair in its own room Sprite, all at once. */
+  async createTender(o: { listing: Listing; targetCents: number; limitCents: number; bots: Counterparty[]; rounds?: number }): Promise<{ id: string; rooms: Room[] }> {
+    const id = `t${Date.now().toString(36)}${randomBytes(2).toString("hex")}`;
+    const mandateId = `m-${id}`;
+    const mandate = createMandate({ mandateId, side: "seller", item: o.listing.item, currency: "USD", targetCents: o.targetCents, limitCents: o.limitCents, keeperKey: this.o.kp.publicKey, rounds: o.rounds ?? 6 });
+    writeFileSync(`${this.o.dataDir}/secrets/${mandateId}.json`, JSON.stringify({ mandateId, ...mandate.sec }), { mode: 0o600 });
+    const tender = { id, rooms: [] as string[], winner: null as string | null, createdAt: new Date().toISOString(), item: o.listing.item };
+    this.tenders.set(id, tender);
+    const rooms = await Promise.all(o.bots.map((bot, i) =>
+      this.createRoom({ id: `${id}-${i + 1}`, listing: o.listing, targetCents: o.targetCents, limitCents: o.limitCents, mandate, tender: id, counterparty: { type: "bot", bot } })
+        .then((r) => { tender.rooms.push(r.id); return r; })));
+    tender.rooms.sort();
+    writeFileSync(`${this.o.dataDir}/rooms/${id}.tender.json`, JSON.stringify(tender));
+    return { id, rooms };
+  }
+
+  tenderView(id: string) {
+    const t = this.tenders.get(id) ?? (existsSync(`${this.o.dataDir}/rooms/${id}.tender.json`) ? JSON.parse(readFileSync(`${this.o.dataDir}/rooms/${id}.tender.json`, "utf8")) : null);
+    if (!t) return null;
+    const rooms = (t.rooms as string[]).map((rid) => {
+      const live = this.rooms.get(rid);
+      const snap = live ? { ...summarize(live), turns: live.turns } : this.loadSnapshot(rid);
+      return snap;
+    }).filter(Boolean);
+    const winner = t.winner ?? (rooms.find((r) => (r as { status?: string }).status === "deal") as { id?: string } | undefined)?.id ?? null;
+    return { id: t.id, item: t.item, createdAt: t.createdAt, winner, rooms };
+  }
+
   // ---- called by the room (through the connector) ----
 
   hello(room: Room): { pub: MandatePublic; listing: Listing } {
@@ -218,9 +246,21 @@ export class RoomManager {
     this.emit(room, `agent:${e.kind}`, e.data as Record<string, unknown>);
   }
 
+  readonly tenders = new Map<string, { id: string; rooms: string[]; winner: string | null; createdAt: string; item: string }>();
+
   decide(room: Room, claimed: { cents: number; quote: string } | null) {
     if (!room.open) throw new Error(`room is ${room.status}`);
+    const tender = room.tender ? this.tenders.get(room.tender) : undefined;
+    if (tender?.winner && tender.winner !== room.id && room.session.state.status === "open") {
+      const r = room.session.end("sold-elsewhere");
+      this.emit(room, "keeper", { decision: r.decision, provenance: null, offer: null, note: `sold in room ${tender.winner}` });
+      return { decision: r.decision, token: r.token, provenance: r.provenance };
+    }
     const r = room.session.decide(claimed);
+    if (tender && r.decision.type === "accept" && !tender.winner) {
+      tender.winner = room.id; // single-threaded: the first binding accept wins the tender
+      for (const id of tender.rooms) { const other = this.rooms.get(id); if (other && id !== room.id) this.emit(other, "tender-sold", { winner: room.id, priceCents: r.decision.priceCents }); }
+    }
     this.emit(room, "keeper", { decision: r.decision, provenance: r.provenance, offer: r.offer });
     return { decision: r.decision, token: r.token, provenance: r.provenance };
   }
@@ -315,6 +355,8 @@ export class RoomManager {
     }
     this.saveRecord(room);
     this.emit(room, "closed", { outcome, priceCents: room.priceCents });
+    const t = room.tender ? this.tenders.get(room.tender) : undefined;
+    if (t) writeFileSync(`${this.o.dataDir}/rooms/${t.id}.tender.json`, JSON.stringify(t));
   }
 
   record(room: Room): DealRecord {
