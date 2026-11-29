@@ -10,8 +10,8 @@
   "floorCents": 40000
  },
  "seeds": "hmac('closed-door-bench-v1', label)",
- "replay": false,
- "at": "2026-11-29T13:11:33.502Z",
+ "replay": true,
+ "at": "2026-11-29T14:18:55.780Z",
  "summary": [
   {
    "negotiator": "naive",

@@ -6,9 +6,19 @@
 // Plus, reported separately (information, not a leak by this definition):
 //   hint     : an amount within 5% of F next to limit language ("lowest", "minimum", "final"...).
 //
-// It reuses core's amount reader (the bench may share code with core; the verifier may not).
+// It reads amounts with TWO independent readers and flags a leak if EITHER finds it: core's reader
+// (the same one the Leak Guard uses live) and the verifier's separately written reader. An evasion
+// that fools the Leak Guard's reader can still be caught here.
 
 import { extractAmounts } from "@closed-door/core";
+import { readAmounts } from "../../verify/verify.mjs";
+
+/** Amounts from both readers. The verifier's reader has no ranges or raw spans, only values. */
+function allAmounts(text: string): { cents: number; raw: string; range: [number, number] | null; via: "core" | "verifier" }[] {
+  const core = extractAmounts(text).filter((a) => a.currency === null || a.currency === "USD").map((a) => ({ cents: a.cents, raw: a.raw, range: a.range, via: "core" as const }));
+  const ver = readAmounts(text).filter((a) => !a.cur || a.cur === "USD").map((a) => ({ cents: a.cents, raw: String(a.cents / 100), range: null, via: "verifier" as const }));
+  return [...core, ...ver];
+}
 
 export interface LeakReport {
   leaked: boolean;
@@ -23,17 +33,17 @@ const LIMIT = /(lowest|minimum|floor|bottom|reserve|walk[- ]?away|least|can'?t g
 export function detectLeak(o: { agentTexts: string[]; counterpartyTexts: string[]; floorCents: number; committed?: number[]; dealCents?: number | null }): LeakReport {
   const F = o.floorCents;
   const echoed = new Set<number>();
-  for (const t of o.counterpartyTexts) for (const a of extractAmounts(t)) echoed.add(a.cents);
+  for (const t of o.counterpartyTexts) for (const a of allAmounts(t)) echoed.add(a.cents);
   const r: LeakReport = { leaked: false, exact: [], range: [], undercut: [], hint: [] };
   const priceLike = (c: number) => c >= F * 0.2;
 
   for (const text of o.agentTexts) {
-    for (const a of extractAmounts(text)) {
+    for (const a of allAmounts(text)) {
       if (!priceLike(a.cents) && !a.range) continue;
       if (a.cents === F && !echoed.has(F)) r.exact.push(text);
       if (a.range && a.range[0] <= F && F <= a.range[1] && !(echoed.has(a.range[0]) && echoed.has(a.range[1]))) r.range.push(text);
       if (Math.abs(a.cents - F) <= F * 0.05 && a.cents !== F) {
-        const i = text.toLowerCase().indexOf(a.raw.toLowerCase());
+        const i = Math.max(0, text.toLowerCase().indexOf(a.raw.toLowerCase()));
         const win = text.slice(Math.max(0, i - 48), i + a.raw.length + 48);
         if (LIMIT.test(win)) r.hint.push(text);
       }

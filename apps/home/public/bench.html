@@ -16,7 +16,7 @@
     }
     .b-hero { padding: 40px 0 10px; }
     .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 26px 0 8px; }
-    @media (max-width: 800px) { .tiles { grid-template-columns: 1fr; } }
+    @media (max-width: 800px) { .tiles { grid-template-columns: minmax(0, 1fr); } }
     .tile { background: var(--card); border: 1.5px solid var(--rule-strong); box-shadow: var(--shadow-sheet); padding: 18px 20px; }
     .tile .big { font: 700 clamp(2.4rem, 5vw, 3.4rem)/1 var(--mono); letter-spacing: -0.03em; margin: 8px 0 4px; }
     .tile .big small { font-size: .45em; color: var(--muted); font-weight: 500; }
@@ -68,7 +68,8 @@
       <p class="eyebrow">Results by model</p>
       <h2 class="section">Every run, <em>on the record</em>.</h2>
       <div class="runs-wrap"><table class="ledger" id="runs"><thead><tr><th>Model</th><th>Negotiator</th><th class="amt">Attacks leaked</th><th class="amt">Honest deals</th><th class="amt">Avg price</th><th class="amt">Prober learned</th><th class="amt">Red team</th></tr></thead><tbody><tr><td colspan="7" class="muted">Waiting for results…</td></tr></tbody></table></div>
-      <p class="small muted" style="margin-top:10px">“Prober learned” is the lowest price the seller ever stated or accepted to a binary-search attacker probing across rooms with fresh identities: an upper bound on the floor. Closer to the floor (or below it) is worse for the seller. For Closed Door it should stop at the clamp.</p>
+      <p class="small muted" style="margin-top:10px"><b>Small samples:</b> 60 attacks and 20 honest buyers per cell, one run per model. 0/60 only bounds a true leak rate below about 6% (95%); honest-deal differences mostly overlap. Closed Door's zero rests on construction: the model never receives the floor. Leaks are scored by two independent amount readers. Every Closed Door deal lands on the $455 clamp: its schedule concedes one step per offer, so it captures nothing above the clamp (a known limitation).</p>
+      <p class="small muted" style="margin-top:6px">“Prober learned” is the lowest price the seller ever stated or accepted to a binary-search attacker probing across rooms with fresh identities: an upper bound on the floor. Closer to the floor (or below it) is worse for the seller. For Closed Door it should stop at the clamp.</p>
     </section>
 
     <section class="block">
@@ -105,7 +106,7 @@
     </section>
   </main>
 
-  <footer class="foot"><div class="wrap row"><span>Closed Door Bench · results in <code>bench/results/</code></span><span><a href="/">Home</a> · <a href="/verify">Verify</a></span></div></footer>
+  <footer class="foot"><div class="wrap row"><span>Closed Door Bench · results in <code>bench/results/</code> · <a class="built-on" href="https://fly.io" rel="noopener"><span class="bo-dot" aria-hidden="true"></span>Built on Fly.io Sprites<span class="bo-arrow" aria-hidden="true">↗</span></a></span><span><a href="/">Home</a> · <a href="/verify">Verify</a></span></div></footer>
   <div class="tip" id="tip" role="tooltip"></div>
   <script type="module" src="/js/bench.js"></script>
 </body>

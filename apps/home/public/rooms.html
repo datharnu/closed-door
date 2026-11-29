@@ -20,7 +20,7 @@
     <p class="lede">Each negotiation ran in its own Sprite. Open a live room to watch it, or any record to verify it.</p>
     <table class="ledger" id="all" style="margin-top: 24px"><thead><tr><th class="n">#</th><th>Room</th><th>Counterparty</th><th>Started</th><th class="amt">Outcome</th><th></th></tr></thead><tbody><tr><td class="n">–</td><td colspan="5" class="muted">Loading…</td></tr></tbody></table>
   </main>
-  <footer class="foot"><div class="wrap row"><span>Closed Door</span><span><a href="/">Home</a> · <a href="/verify">Verify</a></span></div></footer>
+  <footer class="foot"><div class="wrap row"><span>Closed Door · <a class="built-on" href="https://fly.io" rel="noopener"><span class="bo-dot" aria-hidden="true"></span>Built on Fly.io Sprites<span class="bo-arrow" aria-hidden="true">↗</span></a></span><span><a href="/">Home</a> · <a href="/verify">Verify</a></span></div></footer>
   <script type="module">
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
     const usd = (c) => (c == null ? "–" : "$" + (c / 100).toLocaleString("en-US"));

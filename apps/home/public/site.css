@@ -2,7 +2,7 @@
 
 .hero { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 56px; align-items: center; padding: 56px 0 40px; }
 .hero-cta { display: flex; gap: 12px; flex-wrap: wrap; margin: 26px 0 10px; }
-@media (max-width: 960px) { .hero { grid-template-columns: 1fr; gap: 32px; padding-top: 28px; } }
+@media (max-width: 960px) { .hero { grid-template-columns: minmax(0, 1fr); gap: 32px; padding-top: 28px; } }
 
 .mandate { transform: rotate(1.2deg); padding-bottom: 76px; }
 .kv { display: grid; grid-template-columns: auto 1fr; gap: 9px 18px; margin: 14px 0 6px; font-size: .95rem; }
@@ -44,7 +44,7 @@
 .arch .room-node { background: #0b0b0b; color: #f1efe6; border-color: #0b0b0b; }
 .arch .room-node .serial, .arch .room-node .muted { color: #8d8b84; }
 .arch .room-node code { background: #1c1c1a; color: #f1efe6; }
-@media (max-width: 960px) { .arch { grid-template-columns: 1fr; gap: 10px; } .arch .wire { height: 34px; width: 2px; margin: 0 auto; background: repeating-linear-gradient(180deg, var(--rule-strong) 0 6px, transparent 6px 11px); } .arch .wire span { top: 8px; left: 14px; right: auto; white-space: nowrap; text-align: left; } }
+@media (max-width: 960px) { .arch { grid-template-columns: minmax(0, 1fr); gap: 10px; } .arch .wire { height: 34px; width: 2px; margin: 0 auto; background: repeating-linear-gradient(180deg, var(--rule-strong) 0 6px, transparent 6px 11px); } .arch .wire span { top: 8px; left: 14px; right: auto; white-space: normal; width: calc(50vw - 34px); text-align: left; } }
 
 .steps { padding-left: 1.2em; }
 .steps li { padding: 8px 0; }
@@ -56,3 +56,16 @@
 .outcome-deal { color: var(--sig-ok); }
 .outcome-walk, .outcome-left, .outcome-failed { color: var(--sig-stop); }
 .outcome-open, .outcome-starting { color: var(--sig-key); }
+
+@media (max-width: 760px) {
+  .hero { gap: 26px; padding-top: 16px; }
+  .hero-cta .btn { flex: 1 1 auto; justify-content: center; }
+  .mandate { transform: none; padding-bottom: 70px; }
+  .kv { grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; font-size: .9rem; }
+  .stats > div { padding: 14px 10px; }
+  .stat-n { font-size: 1.6rem; }
+  .formula { font-size: 1.05rem; padding: 10px 12px; }
+  .chart { padding: 12px; }
+  .claims td:nth-child(3) { min-width: 140px; }
+  .arch .sheet { margin: 0; }
+}

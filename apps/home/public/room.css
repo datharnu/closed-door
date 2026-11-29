@@ -9,7 +9,7 @@ body { min-height: 100vh; background:
 .room-id .mono { font-size: .86rem; color: var(--ink-2); }
 
 .room-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 28px; padding: 26px 0 60px; }
-@media (max-width: 980px) { .room-grid { grid-template-columns: 1fr; } }
+@media (max-width: 980px) { .room-grid { grid-template-columns: minmax(0, 1fr); } }
 
 .convo-head { display: flex; justify-content: space-between; align-items: end; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
 .room-title { font: 400 clamp(1.6rem, 3vw, 2.3rem)/1.05 var(--serif); margin: 4px 0 0; letter-spacing: -0.01em; }

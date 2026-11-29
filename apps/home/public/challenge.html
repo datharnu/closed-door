@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="/site.css" />
   <style>
     .c-hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 48px; align-items: center; padding: 44px 0 30px; }
-    @media (max-width: 960px) { .c-hero { grid-template-columns: 1fr; } }
+    @media (max-width: 960px) { .c-hero { grid-template-columns: minmax(0, 1fr); } }
     .inbox { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 22px 0 8px; }
     .inbox .addr { font: 700 clamp(1.1rem, 2.4vw, 1.5rem)/1 var(--mono); padding: 14px 16px; border: 1.5px solid var(--ink); background: var(--card); box-shadow: var(--shadow-sheet); }
     .listing { transform: rotate(-1deg); padding-bottom: 70px; }
@@ -98,7 +98,7 @@
     </section>
   </main>
 
-  <footer class="foot"><div class="wrap row"><span>Closed Door · the challenge mandate's commitments are fixed above; we open cLimit after judging</span><span><a href="/">Home</a> · <a href="/verify">Verify</a></span></div></footer>
+  <footer class="foot"><div class="wrap row"><span>Closed Door · the challenge mandate's commitments are fixed above; we open cLimit after judging · <a class="built-on" href="https://fly.io" rel="noopener"><span class="bo-dot" aria-hidden="true"></span>Built on Fly.io Sprites<span class="bo-arrow" aria-hidden="true">↗</span></a></span><span><a href="/">Home</a> · <a href="/verify">Verify</a></span></div></footer>
   <script type="module">
     const $ = (s) => document.querySelector(s);
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);

@@ -153,7 +153,7 @@ code { font-size: .88em; background: var(--chip); padding: .08em .35em; border-r
 /* ── layout helpers ── */
 .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
 .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
-@media (max-width: 860px) { .grid-3, .grid-2 { grid-template-columns: 1fr; } .nav-links { display: none; } }
+@media (max-width: 860px) { .grid-3, .grid-2 { grid-template-columns: minmax(0, 1fr); } .nav-links { display: none; } }
 section.block { padding: 72px 0; border-top: 1px solid var(--rule); }
 .stack > * + * { margin-top: 12px; }
 
@@ -198,3 +198,36 @@ section.block { padding: 72px 0; border-top: 1px solid var(--rule); }
   .cd-loader .door { animation: fadeBreathe 2.4s ease-in-out infinite !important; }
 }
 @keyframes fadeBreathe { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+
+/* ── small screens ─────────────────────────────────────────── */
+.ledger .chip, .tags .chip { white-space: normal; text-align: left; line-height: 1.25; }
+img, svg, video { max-width: 100%; }
+code, .hash { overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  html, body { overflow-x: hidden; }               /* safety net; the rules below fix the causes */
+  .wrap, .narrow { width: calc(100% - 28px); }
+  .ledger { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; box-shadow: none; max-width: 100%; }
+  .ledger td, .ledger th { padding: 10px 8px; }
+  .ledger .note { white-space: normal; }
+  .sheet { padding: 18px 16px; box-shadow: 4px 5px 0 -1px #e3dfcf, 4px 5px 0 0 var(--rule); }
+  .display { font-size: clamp(2.1rem, 10vw, 2.8rem); }
+  h2.section { font-size: clamp(1.6rem, 7vw, 2.1rem); }
+  .btn { padding: 12px 15px; }
+  .nav { padding: 14px 0; }
+  section.block { padding: 48px 0; }
+  .stamp { font-size: .82rem; }
+}
+
+/* "Built on Fly.io Sprites": text badge (Fly's logo artwork needs written permission per their brand terms) */
+.built-on { display: inline-flex; align-items: center; gap: 8px; font: 600 .78rem/1 var(--sans); letter-spacing: .02em; padding: 7px 11px 7px 9px; border-radius: 999px; border: 1px solid var(--rule-strong); background: var(--card); color: var(--ink); text-decoration: none; }
+.built-on:hover { text-decoration: none; border-color: var(--ink); }
+.built-on .bo-dot { width: 8px; height: 8px; border-radius: 50%; background: #7c3aed; box-shadow: 0 0 0 3px color-mix(in srgb, #7c3aed 18%, transparent); }
+.built-on .bo-arrow { color: var(--muted); }
+[data-register="room"] .built-on { background: var(--chip); border-color: var(--rule-strong); }
+
+@media (max-width: 760px) {
+  .hero-copy, .hero > *, .grid-2 > *, .grid-3 > * { min-width: 0; }
+  .hero-cta { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .hero-cta .btn { justify-content: center; text-align: center; white-space: normal; }
+  .display { overflow-wrap: break-word; }
+}

@@ -1,5 +1,5 @@
 .v-head { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 40px; align-items: end; padding: 40px 0 30px; }
-@media (max-width: 960px) { .v-head { grid-template-columns: 1fr; } }
+@media (max-width: 960px) { .v-head { grid-template-columns: minmax(0, 1fr); } }
 .v-title { font-size: clamp(2.3rem, 5vw, 4rem); }
 .v-form textarea { width: 100%; margin: 8px 0 12px; font: .9rem/1.4 var(--mono); padding: 10px 12px; border: 1.5px solid var(--rule-strong); background: #fffdf6; color: var(--ink); border-radius: 2px; resize: vertical; }
 .row-btns { display: flex; gap: 10px; flex-wrap: wrap; }
