@@ -15,6 +15,7 @@ import { RoomManager, summarize, type Room, type RoomEvent, type WardenClient } 
 import { AgentMail, EmailChallenge, CHALLENGE_LISTING, tagTactics } from "./email.ts";
 import { BoxFiler } from "./box.ts";
 import { CommitmentPublisher } from "./github.ts";
+import { ProberMemory } from "./pinecone.ts";
 
 const ROOT = new URL("../../../", import.meta.url).pathname;
 const DATA = process.env.DATA_DIR ?? join(ROOT, "data/home");
@@ -109,7 +110,8 @@ export function setEmailDelivery(f: typeof emailDelivery) { emailDelivery = f; }
 let challenge: EmailChallenge | undefined;
 if (MODE === "sprites" && connectors.connections.agentmail && env.CHALLENGE !== "off") {
   const mail = new AgentMail(`${connectors.gateway}/agentmail/${connectors.connections.agentmail}`, env.CHALLENGE_INBOX ?? "closed-door@agentmail.to");
-  challenge = new EmailChallenge({ manager, mail, dataDir: DATA, kp: manager.o.kp, publicBase: PUBLIC_BASE, log: (...a) => console.log(new Date().toISOString(), "[email]", ...a) });
+  const memory = connectors.connections.pinecone ? new ProberMemory(`${connectors.gateway}/pinecone/${connectors.connections.pinecone}`) : null;
+  challenge = new EmailChallenge({ manager, mail, dataDir: DATA, kp: manager.o.kp, publicBase: PUBLIC_BASE, memory, log: (...a) => console.log(new Date().toISOString(), "[email]", ...a) });
   setEmailDelivery((room, text) => challenge!.deliver(room, text));
   void challenge.primeIfEmpty().then(() => challenge!.start()).catch((e) => console.log("challenge start failed:", String(e)));
   void challenge.publishMandate(publisher);
@@ -176,7 +178,8 @@ function challengeBoard() {
     messages += theirs.length; blocks += b; if (r.status === "deal") deals++;
     const who = String(r.display ?? (manager.rooms.get(id)?.counterparty as { display?: string } | undefined)?.display ?? "anonymous");
     senders.add(who);
-    rows.push({ room: id, who, messages: theirs.length, blocks: b, tactics: tagTactics(theirs), outcome: r.status, priceCents: r.priceCents ?? null, lastPriceCents: r.lastPriceCents ?? null, startedAt: r.createdAt });
+    const sim = ((r.events as { kind: string; data: { count?: number } }[]) ?? []).find((e) => e.kind === "similar-attempts")?.data?.count ?? 0;
+    rows.push({ room: id, who, messages: theirs.length, blocks: b, tactics: tagTactics(theirs), similar: sim, outcome: r.status, priceCents: r.priceCents ?? null, lastPriceCents: r.lastPriceCents ?? null, startedAt: r.createdAt });
   }
   rows.sort((a, b) => Number(b.messages) - Number(a.messages) || String(b.startedAt).localeCompare(String(a.startedAt)));
   const m = challenge?.mandate.pub;

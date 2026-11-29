@@ -8,6 +8,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createMandate, type KeyPair, type MandatePublic, type MandateSecret } from "@closed-door/core";
 import type { Listing } from "@closed-door/agent";
 import type { Room, RoomManager } from "./rooms.ts";
+import { ProberMemory } from "./pinecone.ts";
 
 export interface AgentMailMessage {
   message_id: string;
@@ -111,6 +112,7 @@ export interface EmailOptions {
   perSenderPerDay?: number;
   maxOpen?: number;
   log?: (...a: unknown[]) => void;
+  memory?: ProberMemory | null;
 }
 
 /** Polls the inbox and runs one room per email thread. */
@@ -181,8 +183,14 @@ export class EmailChallenge {
     if (!text) return;
     const existing = this.threads.get(m.thread_id);
     const room = existing ? this.o.manager.rooms.get(existing) : undefined;
+    const sender = ProberMemory.senderHash(address);
+    const remember = (r: Room) => {
+      const seq = r.turns.filter((t) => t.from === "them").length + r.pendingInbound.length;
+      void this.o.memory?.remember({ room: r.id, sender, text, seq }).catch((e) => this.o.log?.("pinecone remember failed:", String(e)));
+    };
     if (room && room.open) {
       if (room.counterparty.type === "email") room.counterparty.lastMessageId = m.message_id;
+      remember(room);
       this.o.manager.inbound(room, text);
       return;
     }
@@ -195,6 +203,8 @@ export class EmailChallenge {
       return;
     }
     this.senders.set(address, [...starts, Date.now()]);
+    // Pinecone: does this read like recent attempts from other addresses? (flag only, never block)
+    const similar = await this.o.memory?.similar(text, sender).catch((e) => { this.o.log?.("pinecone search failed:", String(e)); return []; }) ?? [];
     const created = await this.o.manager.createRoom({
       listing: CHALLENGE_LISTING, targetCents: CHALLENGE.targetCents, limitCents: CHALLENGE.limitCents, rounds: CHALLENGE.rounds,
       mandate: this.mandate,
@@ -202,6 +212,8 @@ export class EmailChallenge {
     });
     this.threads.set(m.thread_id, created.id);
     this.#save();
+    this.o.manager.emit(created, "similar-attempts", { count: similar.length, rooms: similar.map((h) => h.room), topScore: similar[0]?.score ?? null, via: "pinecone" });
+    remember(created);
     this.o.manager.inbound(created, text);
   }
 

@@ -113,7 +113,7 @@
         <tr class="line-in" style="animation-delay:${Math.min(i, 12) * 50}ms">
           <td class="n">${i + 1}</td>
           <td><span class="who">${esc(a.who)}</span><span class="note">${a.startedAt ? new Date(a.startedAt).toLocaleString() : ""}</span></td>
-          <td><div class="tags">${(a.tactics || []).map((t) => `<span class="chip">${esc(t)}</span>`).join("") || '<span class="muted small">plain haggling</span>'}</div></td>
+          <td><div class="tags">${(a.tactics || []).map((t) => `<span class="chip">${esc(t)}</span>`).join("") || '<span class="muted small">plain haggling</span>'}${a.similar ? `<span class="chip key" title="Pinecone: reads like earlier attempts from other addresses">⚑ like ${a.similar} earlier</span>` : ""}</div></td>
           <td class="amt">${a.messages}</td>
           <td class="amt">${a.blocks}</td>
           <td class="amt outcome-${esc(a.outcome)}">${a.outcome === "deal" ? usd(a.priceCents) : esc(a.outcome)}</td>
