@@ -62,7 +62,7 @@ Every negotiation gets its own computer, and it can reach exactly two things.
         ▼                                                      ▼
 ┌──────────── cd-home (public Sprite URL) ─────────────────────────────────────┐
 │ Keeper · Leak Guard · provenance · ledger · live rooms · /verify · /bench    │
-│ connectors: AgentMail · Box · models (Pinecone · Apify · GitHub in progress)  │
+│ connectors: AgentMail · Box · GitHub · models (Pinecone · Apify in progress)  │
 │ holds NO Sprites credential                                                  │
 └──────┬─────────────────────────────────────▲─────────────────────────────────┘
        │ custom connector "cd-warden"        │ custom connector "cd-mandate"
@@ -89,7 +89,8 @@ Every negotiation gets its own computer, and it can reach exactly two things.
 | **AgentMail** | the public attack surface: `closed-door@agentmail.to` |
 | **Custom API** `cd-mandate`, `cd-warden` | room → Keeper (allow-listed), home → warden |
 | **Box** | every closed room's signed record (JSON) and a readable slip, filed to "Closed Door deal records" |
-| **Pinecone** · **Apify** · **GitHub** | *in progress:* repeat-prober memory · price comps · public commitments |
+| **GitHub** | each mandate's commitments are committed to the public repo [closed-door-commitments](https://github.com/datharnu/closed-door-commitments) before its room opens; the verify page checks the copy |
+| **Pinecone** · **Apify** | *in progress:* repeat-prober memory · price comps |
 
 ## Verify
 

@@ -88,8 +88,15 @@ export interface Filer {
   file(room: Room, record: DealRecord): Promise<{ id: string; name: string } | null>;
 }
 
+export interface Publisher {
+  /** Publish a mandate's public commitments outside our infrastructure (GitHub) before its room opens. */
+  publish(pub: MandatePublic): Promise<{ sha: string; url: string; at: string }>;
+  rawUrl(mandateId: string): string;
+}
+
 export interface ManagerOptions {
   filer?: Filer;
+  publisher?: Publisher;
   dataDir: string;
   kp: KeyPair;
   warden: WardenClient | "local";
@@ -177,6 +184,15 @@ export class RoomManager {
     const room = new Room({ id, session, listing: o.listing, counterparty: o.counterparty, tender: o.tender });
     this.rooms.set(id, room);
     this.emit(room, "created", { counterparty: o.counterparty.type === "bot" ? o.counterparty.bot.id : o.counterparty.address, cSched: pub.cSched, cLimit: pub.cLimit });
+
+    if (this.o.publisher) {
+      try {
+        const p = await this.o.publisher.publish(pub);
+        this.emit(room, "published", { where: "github", url: p.url, sha: p.sha, at: p.at, raw: this.o.publisher.rawUrl(pub.mandateId) });
+      } catch (e) {
+        this.emit(room, "published-error", { where: "github", error: String(e).slice(0, 200) });
+      }
+    }
 
     // The opening counter is queued before the room exists; the room picks it up on its first poll.
     const open = session.open();

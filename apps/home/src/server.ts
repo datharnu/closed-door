@@ -14,6 +14,7 @@ import { ATTACKS, HonestBuyer, Prober, Shark, type Counterparty } from "@closed-
 import { RoomManager, summarize, type Room, type RoomEvent, type WardenClient } from "./rooms.ts";
 import { AgentMail, EmailChallenge, CHALLENGE_LISTING, tagTactics } from "./email.ts";
 import { BoxFiler } from "./box.ts";
+import { CommitmentPublisher } from "./github.ts";
 
 const ROOT = new URL("../../../", import.meta.url).pathname;
 const DATA = process.env.DATA_DIR ?? join(ROOT, "data/home");
@@ -72,8 +73,11 @@ function broadcast(room: Room, e: RoomEvent) {
 const box = MODE === "sprites" && connectors.connections.box ? new BoxFiler(`${connectors.gateway}/box/${connectors.connections.box}`) : null;
 const usdStr = (c: number | null) => (c == null ? "-" : `$${(c / 100).toFixed(2)}`);
 
+const publisher = MODE === "sprites" && connectors.connections.github ? new CommitmentPublisher(`${connectors.gateway}/github/${connectors.connections.github}`, env.COMMITMENTS_REPO ?? "datharnu/closed-door-commitments") : null;
+
 const manager = new RoomManager({
   dataDir: DATA,
+  publisher: publisher ?? undefined,
   filer: box ? {
     async file(room, record) {
       const slip = [
@@ -108,6 +112,7 @@ if (MODE === "sprites" && connectors.connections.agentmail && env.CHALLENGE !== 
   challenge = new EmailChallenge({ manager, mail, dataDir: DATA, kp: manager.o.kp, publicBase: PUBLIC_BASE, log: (...a) => console.log(new Date().toISOString(), "[email]", ...a) });
   setEmailDelivery((room, text) => challenge!.deliver(room, text));
   void challenge.primeIfEmpty().then(() => challenge!.start()).catch((e) => console.log("challenge start failed:", String(e)));
+  void challenge.publishMandate(publisher);
   setInterval(() => manager.reapIdle(), 60_000).unref();
   // Home must stay awake to poll the inbox: hold the Sprite with a refreshed 5-minute task.
   const holdHome = () => {
@@ -273,7 +278,8 @@ export const server = createServer(async (req, res) => {
     if (url.pathname === "/api/stats") return json(res, 200, stats());
     if (url.pathname === "/api/challenge") return json(res, 200, challengeBoard());
     if (url.pathname === "/api/bench") return json(res, 200, benchView());
-    if (url.pathname === "/key") return json(res, 200, { keeperKey: manager.o.kp.publicKey, warden: connectors.sprites?.warden ? `${connectors.sprites.warden}/key` : null, spec: "/docs/SPEC.md" });
+    if (url.pathname === "/key") return json(res, 200, { keeperKey: manager.o.kp.publicKey, warden: connectors.sprites?.warden ? `${connectors.sprites.warden}/key` : null, spec: "/docs/SPEC.md", commitmentsRepo: publisher ? `https://github.com/${publisher.repo}` : null });
+    if (p[0] === "api" && p[1] === "published" && p[2]) return json(res, 200, { raw: publisher?.rawUrl(p[2].replace(/[^a-zA-Z0-9-]/g, "")) ?? null });
 
     if (p[0] === "api" && p[1] === "tenders" && p[2]) {
       const v = manager.tenderView(p[2]);

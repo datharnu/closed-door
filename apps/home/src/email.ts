@@ -139,6 +139,11 @@ export class EmailChallenge {
     writeFileSync(`${this.o.dataDir}/email-state.json`, JSON.stringify({ seen: [...this.seen].slice(-2000), threads: Object.fromEntries(this.threads), senders: Object.fromEntries(this.senders) }));
   }
 
+  /** Publish the standing challenge mandate's commitments (idempotent). */
+  async publishMandate(publisher: { publish(pub: MandatePublic): Promise<unknown> } | null) {
+    if (publisher) await publisher.publish(this.mandate.pub).catch((e) => this.o.log?.("publish challenge mandate failed:", String(e)));
+  }
+
   start(intervalMs = 8000) {
     const tick = () => void this.poll().catch((e) => this.o.log?.("email poll failed:", String(e)));
     tick();

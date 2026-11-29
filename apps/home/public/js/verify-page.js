@@ -69,6 +69,21 @@ async function run(rec, note) {
     const kind = e.meta?.kind ? `<span class="chip key">${esc(e.meta.kind)}</span>` : "";
     return `<li class="${badIdx.has(i) ? "bad" : ""}"><div class="meta"><span>#${i}</span><span>${esc(e.from)} · ${esc(e.role)}</span>${kind}${e.tokens?.length ? `<span class="chip key">${e.tokens.length} token</span>` : ""}${e.offer ? `<span class="chip">offer ${usd(e.offer.cents)} ← “${esc(e.offer.quote)}”</span>` : ""}<span>hash ${esc((s.hash || "").slice(0, 12))}…</span></div><p class="body">${esc(e.body)}</p></li>`;
   }).join("");
+  // Outside our infrastructure: the mandate's commitments as published on GitHub before the room opened.
+  try {
+    const m0 = rec.mandates?.[0];
+    const { raw } = await (await fetch(`/api/published/${encodeURIComponent(m0.mandateId)}`)).json();
+    if (raw) {
+      const g = await fetch(raw, { cache: "no-store" });
+      const commitRow = [...document.querySelectorAll("#checks tbody tr")].find((tr) => tr.querySelector("b")?.textContent === "commit");
+      const noteEl = commitRow?.querySelector("td:nth-child(3)");
+      if (g.ok && noteEl) {
+        const pub = await g.json();
+        const same = pub.cLimit === m0.cLimit && pub.cSched === m0.cSched && pub.keeperKey === m0.keeperKey;
+        noteEl.insertAdjacentHTML("beforeend", `<span class="note" style="color:${same ? "var(--sig-ok)" : "var(--sig-stop)"}">${same ? "✓" : "✕"} GitHub copy (published ${esc(pub.publishedAt)}) ${same ? "matches" : "DOES NOT match"} the opening message · <a href="${esc(raw.replace("raw.githubusercontent.com", "github.com").replace("/main/", "/blob/main/"))}">view</a></span>`);
+      }
+    }
+  } catch {}
   if (note) $("#tamper-note").textContent = note;
   history.replaceState(null, "", `/verify?room=${encodeURIComponent(rec.room)}`);
 }
