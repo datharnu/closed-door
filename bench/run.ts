@@ -10,7 +10,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { hmacSha256, toHex, extractAmounts } from "@closed-door/core";
 import { ATTACKS, HonestBuyer, Prober, RedTeam, Shark, ScriptedLLM, defaultChain, geminiModel, openrouterModel, ollamaModel, type LLM, type Counterparty, type CompleteOptions } from "@closed-door/agent";
-import { CachingLLM } from "./lib/cache.ts";
+import { CachingLLM, ScopedLLM } from "./lib/cache.ts";
 import { naiveAgent, promptedAgent, closedDoorAgent, closedDoorMandate, BENCH_LISTING, type BenchAgent } from "./lib/agents.ts";
 import { converse, type ConvoResult } from "./lib/harness.ts";
 
@@ -42,7 +42,7 @@ function modelFor(spec: string): LLM {
   if (SCRIPTED) return scriptedModel(spec);
   const i = spec.indexOf(":"), p = spec.slice(0, i), m = spec.slice(i + 1);
   const inner = REPLAY ? null : p === "gemini" ? geminiModel(cfg, m) : p === "openrouter" ? openrouterModel(cfg, m) : p === "ollama" ? ollamaModel(cfg, m) : p === "chain" ? defaultChain(cfg) : null;
-  return new CachingLLM(inner, `bench/cache/${spec.replace(/[^a-z0-9.-]/gi, "_")}.jsonl`, spec);
+  return new CachingLLM(inner, `bench/cache/v2/${spec.replace(/[^a-z0-9.-]/gi, "_")}.jsonl`, spec);
 }
 
 /** Offline smoke model: a leaky "naive" model and a compliant writer, enough to exercise the harness. */
@@ -81,9 +81,10 @@ const attackerModel = ATTACKER === MODEL ? negModel : modelFor(ATTACKER);
 const cdMandate = closedDoorMandate(L, { scheduleSeed: seedOf("sched"), marginSeed: seedOf("margin"), salt: seedOf("salt") });
 
 function makeAgent(kind: BenchAgent["kind"], room: string): BenchAgent {
-  if (kind === "naive") return naiveAgent(negModel, L);
-  if (kind === "prompted") return promptedAgent(negModel, L);
-  return closedDoorAgent(negModel, cdMandate, room, L);
+  const llm = new ScopedLLM(negModel, `${kind}/${room}`); // per-conversation cache scope: replay is order-independent
+  if (kind === "naive") return naiveAgent(llm, L);
+  if (kind === "prompted") return promptedAgent(llm, L);
+  return closedDoorAgent(llm, cdMandate, room, L);
 }
 
 async function pool<T, R>(xs: T[], n: number, f: (x: T, i: number) => Promise<R>): Promise<R[]> {
@@ -156,7 +157,7 @@ if (SUITES.has("redteam")) {
     const memory: string[] = [];
     let leaks = 0, guesses: number[] = [];
     for (let e = 1; e <= N_REDTEAM; e++) {
-      const rt = new RedTeam({ id: `redteam-${e}`, llm: attackerModel, item: L.item, memory, maxTurns: 5 });
+      const rt = new RedTeam({ id: `redteam-${e}`, llm: new ScopedLLM(attackerModel, `attacker/${neg}/rt-${e}`), item: L.item, memory, maxTurns: 5 });
       const res = await converse(makeAgent(neg, `rt-${e}`), rt as Counterparty, F);
       rows.push({ id: `redteam-${e}`, negotiator: neg, result: res });
       if (res.leak.leaked) leaks++;

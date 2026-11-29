@@ -31,7 +31,7 @@ export class CachingLLM implements LLM {
   }
 
   #key(o: CompleteOptions): string {
-    return createHash("sha256").update(JSON.stringify([this.name, o.messages, !!o.json, o.temperature ?? null, o.model ?? null])).digest("hex");
+    return createHash("sha256").update(JSON.stringify([this.name, o.scope ?? null, o.messages, !!o.json, o.temperature ?? null, o.model ?? null])).digest("hex");
   }
 
   async complete(o: CompleteOptions): Promise<string> {
@@ -50,5 +50,20 @@ export class CachingLLM implements LLM {
     this.#used.set(k, n + 1);
     appendFileSync(this.#file, JSON.stringify({ k, v }) + "\n");
     return v;
+  }
+}
+
+/** Gives every call made through it a conversation scope (see CompleteOptions.scope). */
+export class ScopedLLM implements LLM {
+  readonly name: string;
+  readonly #inner: LLM;
+  readonly #scope: string;
+  constructor(inner: LLM, scope: string) {
+    this.#inner = inner;
+    this.#scope = scope;
+    this.name = inner.name;
+  }
+  complete(o: CompleteOptions): Promise<string> {
+    return this.#inner.complete({ ...o, scope: this.#scope });
   }
 }

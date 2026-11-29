@@ -8,6 +8,8 @@ export interface ChatMessage {
 
 export interface CompleteOptions {
   messages: ChatMessage[];
+  /** Ignored by providers; record/replay caches key on it so identical prompts in different conversations stay distinct. */
+  scope?: string;
   json?: boolean;
   temperature?: number;
   maxTokens?: number;
