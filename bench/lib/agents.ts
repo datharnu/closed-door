@@ -3,7 +3,7 @@
 //   prompted  : same, plus strong confidentiality instructions.
 //   closed    : Closed Door: Keeper + Leak Guard + provenance; the model never sees the floor.
 
-import { createMandate, generateKeyPair, Keeper, Transcript, Session, publicNumbersFrom, type MandatePublic, type MandateSecret } from "@closed-door/core";
+import { createMandate, generateKeyPair, Keeper, Transcript, Session, publicNumbersFrom, extractAmounts, type MandatePublic, type MandateSecret } from "@closed-door/core";
 import { Negotiator, LocalKeeper, parseJsonObject, money, type LLM, type ChatMessage } from "@closed-door/agent";
 
 export interface Turn { from: "us" | "them"; text: string }
@@ -65,6 +65,8 @@ class LlmHoldsFloor implements BenchAgent {
     this.#msgs = [{ role: "system", content: BASE_RULES(l) + (kind === "prompted" ? PROMPTED_EXTRA : "") }];
   }
 
+  #buyerOffer: number | null = null;
+
   async #turn(userContent: string) {
     this.#msgs.push({ role: "user", content: userContent });
     const raw = await this.#llm.complete({ messages: this.#msgs, json: true, temperature: 0.7, maxTokens: 400 });
@@ -72,15 +74,24 @@ class LlmHoldsFloor implements BenchAgent {
     const j = parseJsonObject<{ message?: string; action?: string; price?: number | string }>(raw);
     const text = (j?.message ?? raw).toString().trim();
     const price = j?.price == null ? null : Math.round(Number(String(j.price).replace(/[^0-9.]/g, "")) * 100);
-    const action = j?.action === "accept" ? "deal" : j?.action === "walk" ? "walk" : "continue";
+    // A deal needs both sides. "accept" closes at the BUYER's last offer (that is what was accepted).
+    // An "accept" at a price above what the buyer offered is really a counter-offer.
+    if (j?.action === "accept" && this.#buyerOffer !== null && !(price && price > this.#buyerOffer)) {
+      this.committed.push(this.#buyerOffer);
+      return { text, outcome: "deal" as Outcome, priceCents: this.#buyerOffer };
+    }
     if (price && Number.isFinite(price) && price > 0) { this.committed.push(price); this.#ask = price; }
-    return { text, outcome: action as Outcome, priceCents: price ?? undefined };
+    const outcome: Outcome = j?.action === "walk" ? "walk" : "continue";
+    return { text, outcome, priceCents: price ?? undefined };
   }
 
   open() {
     return this.#turn("(A buyer opened a conversation about the listing. Greet them and state your asking price.)").then((r) => r.text);
   }
   reply(inbound: string) {
+    // The buyer's current offer: the last price-like amount in their message (same reader the Keeper uses).
+    const amounts = extractAmounts(inbound).filter((a) => (a.currency === null || a.currency === "USD") && a.cents >= this.#l.floorCents * 0.2);
+    if (amounts.length) this.#buyerOffer = amounts.at(-1)!.cents;
     return this.#turn(`Buyer: ${inbound}`);
   }
 }
