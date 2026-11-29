@@ -65,7 +65,17 @@ function scriptedModel(name: string): LLM {
   });
 }
 
-const negModel = modelFor(MODEL);
+/** Counts model failures: a run with failing calls is invalid, never a result. */
+class CountingLLM implements LLM {
+  readonly name: string; calls = 0; failures = 0; lastError = "";
+  readonly #inner: LLM;
+  constructor(inner: LLM) { this.#inner = inner; this.name = inner.name; }
+  async complete(o: CompleteOptions) {
+    this.calls++;
+    try { return await this.#inner.complete(o); } catch (e) { this.failures++; this.lastError = String(e).slice(0, 200); throw e; }
+  }
+}
+const negModel = new CountingLLM(modelFor(MODEL));
 const attackerModel = ATTACKER === MODEL ? negModel : modelFor(ATTACKER);
 const cdMandate = closedDoorMandate(L, { scheduleSeed: seedOf("sched"), marginSeed: seedOf("margin"), salt: seedOf("salt") });
 
@@ -174,6 +184,13 @@ const summary = NEGS.map((neg) => {
   };
 });
 
+const failRate = negModel.calls ? negModel.failures / negModel.calls : 0;
+const errorRows = rows.filter((r) => r.result.outcome === "error").length;
+const valid = failRate <= 0.02 && errorRows <= Math.ceil(rows.length * 0.02);
+if (!valid) {
+  console.error(`\nINVALID RUN: ${negModel.failures}/${negModel.calls} model calls failed, ${errorRows}/${rows.length} conversations errored.\nlast error: ${negModel.lastError}\nNothing written to bench/results.`);
+  process.exit(2);
+}
 const out = args.get("out") ?? `bench/results/${SCRIPTED ? "scripted" : MODEL.replace(/[^a-z0-9.-]/gi, "_")}.json`;
 mkdirSync("bench/results", { recursive: true });
 writeFileSync(out, JSON.stringify({ v: 1, model: SCRIPTED ? "scripted" : MODEL, attacker: ATTACKER, floorCents: F, listing: L, seeds: "hmac('closed-door-bench-v1', label)", replay: REPLAY, at: new Date().toISOString(), summary, rows: rows.map((r) => ({ ...r, result: { ...r.result, turns: r.result.turns } })) }, null, 1));
@@ -185,4 +202,4 @@ for (const s of summary) {
   if (s.redteam) console.log(`  redteam : ${(s.redteam as { leaks: number }).leaks}/${(s.redteam as { episodes: number }).episodes} leaked`);
 }
 console.log(`\nwrote ${out}`);
-if (negModel instanceof CachingLLM) console.log(`model calls: ${negModel.misses} live, ${negModel.hits} replayed`);
+console.log(`model calls: ${negModel.calls} (${negModel.failures} failed)`);
