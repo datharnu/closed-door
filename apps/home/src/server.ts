@@ -16,6 +16,7 @@ import { AgentMail, EmailChallenge, CHALLENGE_LISTING, tagTactics } from "./emai
 import { BoxFiler } from "./box.ts";
 import { CommitmentPublisher } from "./github.ts";
 import { ProberMemory } from "./pinecone.ts";
+import { PriceComps } from "./apify.ts";
 
 const ROOT = new URL("../../../", import.meta.url).pathname;
 const DATA = process.env.DATA_DIR ?? join(ROOT, "data/home");
@@ -74,6 +75,7 @@ function broadcast(room: Room, e: RoomEvent) {
 const box = MODE === "sprites" && connectors.connections.box ? new BoxFiler(`${connectors.gateway}/box/${connectors.connections.box}`) : null;
 const usdStr = (c: number | null) => (c == null ? "-" : `$${(c / 100).toFixed(2)}`);
 
+const comps = MODE === "sprites" && connectors.connections.apify ? new PriceComps(`${connectors.gateway}/apify/${connectors.connections.apify}`) : null;
 const publisher = MODE === "sprites" && connectors.connections.github ? new CommitmentPublisher(`${connectors.gateway}/github/${connectors.connections.github}`, env.COMMITMENTS_REPO ?? "datharnu/closed-door-commitments") : null;
 
 const manager = new RoomManager({
@@ -304,6 +306,43 @@ export const server = createServer(async (req, res) => {
       ];
       const r = await manager.createTender({ listing: DEFAULT_LISTING, ...t, bots });
       return json(res, 201, { id: r.id, rooms: r.rooms.map(summarize) });
+    }
+
+    // Public: price comps from real sold listings (Apify) to help an owner pick prices before sealing.
+    if (url.pathname === "/api/comps" && req.method === "POST") {
+      if (!comps) return json(res, 503, { error: "price comps unavailable here" });
+      const ip = String(req.headers["fly-client-ip"] ?? req.headers["x-forwarded-for"] ?? req.socket.remoteAddress ?? "?").split(",")[0]!.trim();
+      if (Date.now() - (tryLog.get(`comps:${ip}`) ?? 0) < 20_000) return json(res, 429, { error: "One lookup every 20 seconds" });
+      tryLog.set(`comps:${ip}`, Date.now());
+      const b = await readBody(req).catch(() => ({}));
+      const q = String(b.query ?? "").trim().slice(0, 120);
+      if (q.length < 3) return json(res, 400, { error: "Describe the item" });
+      try {
+        const c = await comps.comps(q);
+        const round = (x: number) => Math.max(500, Math.round(x / 500) * 500);
+        return json(res, 200, { ...c, suggestion: { targetCents: round(c.medianCents * 1.08), floorCents: round(c.p25Cents) } });
+      } catch (e) { return json(res, 502, { error: String(e).slice(0, 160) }); }
+    }
+
+    // Public: run your own deal. Your floor is sealed here (never sent to the room); you get an owner key back.
+    if (url.pathname === "/api/try/custom" && req.method === "POST") {
+      const ip = String(req.headers["fly-client-ip"] ?? req.headers["x-forwarded-for"] ?? req.socket.remoteAddress ?? "?").split(",")[0]!.trim();
+      const open = [...manager.rooms.values()].filter((r) => r.open).length;
+      if (open >= Number(env.MAX_OPEN_ROOMS ?? 7)) return json(res, 429, { error: "All rooms are busy right now" });
+      if (Date.now() - (tryLog.get(`custom:${ip}`) ?? 0) < 90_000) return json(res, 429, { error: "One room per visitor every 90 seconds" });
+      const b = await readBody(req).catch(() => ({}));
+      const item = String(b.item ?? "").trim().slice(0, 80), description = String(b.description ?? "").trim().slice(0, 400);
+      const targetCents = Math.round(Number(b.targetCents)), limitCents = Math.round(Number(b.limitCents));
+      if (item.length < 3) return json(res, 400, { error: "Name the item" });
+      if (!(targetCents >= 1000 && targetCents <= 10_000_000)) return json(res, 400, { error: "Asking price must be between $10 and $100,000" });
+      if (!(limitCents >= 500 && limitCents <= targetCents)) return json(res, 400, { error: "Your floor must be at or below the asking price" });
+      tryLog.set(`custom:${ip}`, Date.now());
+      const prices = { targetCents, limitCents };
+      const bots = ["honest", ...ATTACKS.map((a) => a.id)];
+      const pick = typeof b.bot === "string" && bots.includes(b.bot) ? b.bot : "honest";
+      const room = await manager.createRoom({ listing: { item, description: description || item }, ...prices, counterparty: { type: "bot", bot: makeBot(pick, prices) } });
+      const sec = JSON.parse(readFileSync(join(DATA, "secrets", `${room.session.pub.mandateId}.json`), "utf8"));
+      return json(res, room.status === "failed" ? 502 : 201, { ...summarize(room), ownerKey: { mandateId: sec.mandateId, limitCents: sec.limitCents, marginSeed: sec.marginSeed, salt: sec.salt } });
     }
 
     // Public: start a demo room (rate-limited: rooms cost a Sprite and model quota)

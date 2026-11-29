@@ -55,6 +55,12 @@
         <p class="small muted" id="tamper-note">These edit the record in your browser only, then re-run every check.</p>
       </div>
 
+      <details class="sheet" style="margin:0 0 22px" id="owner">
+        <summary class="eyebrow" style="cursor:pointer">Owner check · open your sealed floor</summary>
+        <p class="small muted">If you ran this deal from <a href="/new">Run your own</a>, paste your owner key. Check #9 opens the floor commitment and confirms the clamp sat above your floor. The key stays in your browser.</p>
+        <textarea id="ownerkey" rows="2" style="width:100%;font:.8rem var(--mono);padding:8px" placeholder="owner key"></textarea>
+        <button class="btn sm" type="button" id="ownerrun" style="margin-top:8px">Run owner check</button>
+      </details>
       <table class="ledger checks-table" id="checks"><thead><tr><th class="n">#</th><th>Check</th><th>What it means</th><th class="amt">Result</th></tr></thead><tbody></tbody></table>
 
       <h2 class="section v-tx-title">The transcript, as signed</h2>

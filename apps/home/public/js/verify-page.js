@@ -36,9 +36,10 @@ function stampFor(status) {
   return `<span class="chip">${esc(status)}</span>`;
 }
 
+let ownerSecret = null;
 async function run(rec, note) {
   current = rec;
-  const res = await verifyRecord(rec);
+  const res = await verifyRecord(rec, ownerSecret ? { limitSecret: ownerSecret } : {});
   $("#result").hidden = false;
   const m = rec.mandates?.[0] ?? {};
   $("#serial").textContent = `RECORD · ${rec.room}`;
@@ -148,5 +149,12 @@ $("#latest").addEventListener("click", async () => {
   run(original);
 });
 
+$("#ownerrun").addEventListener("click", () => {
+  try { ownerSecret = JSON.parse(atob($("#ownerkey").value.trim())); } catch { return alert("That doesn't look like an owner key."); }
+  if (original) run(original, "Owner check: your sealed floor was opened locally, in this browser.");
+});
+
 const q = new URLSearchParams(location.search).get("room");
+const saved = q && localStorage.getItem(`cd-owner-${q}`);
+if (saved) { $("#ownerkey").value = saved; $("#owner").open = true; }
 if (q) { $("#src").value = q; fetchRecord(q).then((r) => { original = r; run(r); }).catch((e) => ($("#tamper-note").textContent = e.message)); }

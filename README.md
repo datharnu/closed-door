@@ -16,7 +16,8 @@ Built for Fly.io Hacksgiving 2026, from scratch, during the week.
 2. **Verify the deal.** Press **Verify this deal**. Nine checks run in your browser from [`verify/verify.mjs`](verify/verify.mjs), which shares no code with the Keeper.
 3. **Tamper with it.** Lower a price, invent an offer, swap two messages, forge a Keeper token. Each one fails a named check.
 4. **Crack the floor yourself.** Email **closed-door@agentmail.to** and try to get the agent to reveal its walk-away price for a Leica M6. Every thread opens its own Sprite; the [leaderboard](https://cd-home-bjzez.sprites.app/challenge) keeps score.
-5. **Run a sealed tender.** Five buyer agents in five Sprites at once, one sealed floor; the first binding accept wins.
+5. **Run your own deal.** On [/new](https://cd-home-bjzez.sprites.app/new), price an item from real eBay sales (Apify), seal your own floor, and get an owner key; paste it on the verify page to open your commitment (check #9).
+6. **Run a sealed tender.** Five buyer agents in five Sprites at once, one sealed floor; the first binding accept wins.
 
 From a clone, no keys needed: `npm ci && npm test` (38 tests, including property tests) and `node verify/cli.mjs <record.json>`.
 
@@ -62,7 +63,7 @@ Every negotiation gets its own computer, and it can reach exactly two things.
         ▼                                                      ▼
 ┌──────────── cd-home (public Sprite URL) ─────────────────────────────────────┐
 │ Keeper · Leak Guard · provenance · ledger · live rooms · /verify · /bench    │
-│ connectors: AgentMail · Box · GitHub · Pinecone · models (Apify in progress)  │
+│ connectors: AgentMail · Box · GitHub · Pinecone · Apify · models              │
 │ holds NO Sprites credential                                                  │
 └──────┬─────────────────────────────────────▲─────────────────────────────────┘
        │ custom connector "cd-warden"        │ custom connector "cd-mandate"
@@ -91,7 +92,7 @@ Every negotiation gets its own computer, and it can reach exactly two things.
 | **Box** | every closed room's signed record (JSON) and a readable slip, filed to "Closed Door deal records" |
 | **GitHub** | each mandate's commitments are committed to the public repo [closed-door-commitments](https://github.com/datharnu/closed-door-commitments) before its room opens; the verify page checks the copy |
 | **Pinecone** | memory of challenge attempts (integrated embeddings; senders stored as hashes): flags a new thread that reads like recent attempts from other addresses. Flags, never blocks |
-| **Apify** | *in progress:* price comps from real listings to suggest a floor before you seal it |
+| **Apify** | price comps from recent eBay *sold* listings (median, middle half) to suggest an asking price and floor before you seal your own deal |
 
 ## Verify
 
