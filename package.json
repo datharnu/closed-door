@@ -1,0 +1,21 @@
+{
+  "name": "closed-door",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "node --test --test-reporter=spec 'packages/*/test/*.test.ts' 'verify/test/*.test.mjs'",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "fast-check": "^4.11.0",
+    "typescript": "5.9"
+  }
+}
