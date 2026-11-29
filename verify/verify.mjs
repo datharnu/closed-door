@@ -1,7 +1,7 @@
 // Closed Door independent verifier.
-// Written against docs/SPEC.md. Imports NOTHING from packages/core: its own canonical
-// encoding, its own hashing/signature code (WebCrypto), its own schedule replay and its
-// own amount extraction. Runs unchanged in a browser and in Node >= 22.
+// Written against docs/SPEC.md and self-contained: no dependencies and no code shared with the
+// Keeper. Its own canonical encoding, its own hashing and signature checks (WebCrypto), its own
+// schedule replay and its own amount reader. Runs unchanged in a browser and in Node >= 22.
 
 const subtle = globalThis.crypto.subtle;
 const enc = new TextEncoder();

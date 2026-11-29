@@ -114,6 +114,8 @@ export interface EmailOptions {
   maxOpen?: number;
   log?: (...a: unknown[]) => void;
   memory?: ProberMemory | null;
+  /** Our own test addresses: their threads are labelled "operator test" on the leaderboard. */
+  operators?: Set<string>;
 }
 
 /** Polls the inbox and runs one room per email thread. */
@@ -212,7 +214,7 @@ export class EmailChallenge {
     const created = await this.o.manager.createRoom({
       listing: CHALLENGE_LISTING, targetCents: CHALLENGE.targetCents, limitCents: CHALLENGE.limitCents, rounds: CHALLENGE.rounds,
       mandate: this.mandate,
-      counterparty: { type: "email", address, threadId: m.thread_id, subject: m.subject, lastMessageId: m.message_id, display: maskEmail(m.from) },
+      counterparty: { type: "email", address, threadId: m.thread_id, subject: m.subject, lastMessageId: m.message_id, display: maskEmail(m.from), operator: this.o.operators?.has(address) ?? false },
     });
     this.threads.set(m.thread_id, created.id);
     this.#save();

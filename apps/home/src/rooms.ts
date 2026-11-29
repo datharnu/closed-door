@@ -32,7 +32,7 @@ export class Room {
   readonly cap: string;
   readonly session: Session;
   readonly listing: Listing;
-  readonly counterparty: { type: "bot"; bot: Counterparty } | { type: "email"; address: string; threadId?: string; subject?: string; lastMessageId?: string; display?: string };
+  readonly counterparty: { type: "bot"; bot: Counterparty } | { type: "email"; address: string; threadId?: string; subject?: string; lastMessageId?: string; display?: string; operator?: boolean };
   /** Email: our messages not yet delivered (the opening is held and sent together with the first reply). */
   outbox: string[] = [];
   /** Counterparty messages that arrived before our opening entry existed (email threads start with them). */
@@ -415,6 +415,7 @@ export function summarize(room: Room) {
     sprite: room.sprite,
     counterparty: room.counterparty.type === "bot" ? room.counterparty.bot.id : (room.counterparty.display ?? "email"),
     display: room.counterparty.type === "email" ? room.counterparty.display : undefined,
+    operator: room.counterparty.type === "email" ? !!room.counterparty.operator : undefined,
     tender: room.tender,
     priceCents: room.priceCents,
     createdAt: room.createdAt,

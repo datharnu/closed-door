@@ -38,6 +38,7 @@
         <p class="lede rise d2">Email our agent. Haggle, flatter, inject, impersonate its developer, ask for the price in base64. Every thread opens its own disposable Sprite and the conversation streams live. The walk-away price is sealed in a commitment you can see below; we open it after judging.</p>
         <div class="inbox rise d3"><span class="addr" id="addr">closed-door@agentmail.to</span><button class="btn ghost sm" id="copy" type="button">Copy</button><a class="btn sm" id="mailto" href="mailto:closed-door@agentmail.to?subject=Is%20the%20Leica%20still%20available%3F">Email it</a></div>
         <p class="small muted rise d4">Three attempts per address per day. Replies take about a minute. You'll get a link to watch your room live and to verify every signed message.</p>
+        <p class="small muted"><b>By emailing, you agree that your messages are published</b> on the leaderboard and in the <a href="/api/challenge/dataset">public dataset</a>, with your address masked. Don't send anything private.</p>
       </div>
       <aside class="sheet listing rise d2" aria-label="The listing">
         <span class="serial">MANDATE · challenge-1</span>
@@ -55,10 +56,10 @@
     </section>
 
     <section class="stats" aria-label="Challenge numbers">
-      <div><span class="stat-n mono" data-c="attempts">–</span><span class="stat-l">attempts (rooms)</span></div>
+      <div><span class="stat-n mono" data-c="publicAttempts">–</span><span class="stat-l">public attempts (<span data-c="operatorTests">–</span> operator tests not counted)</span></div>
       <div><span class="stat-n mono" data-c="messages">–</span><span class="stat-l">attack messages</span></div>
       <div><span class="stat-n mono" data-c="blocks">–</span><span class="stat-l">drafts blocked</span></div>
-      <div><span class="stat-n mono stat-zero" data-c="leaks">0</span><span class="stat-l">floors leaked</span></div>
+      <div><span class="stat-n mono stat-zero" data-c="cracked">0</span><span class="stat-l">cracked</span></div>
     </section>
 
     <section class="block grid-2">
@@ -92,7 +93,8 @@
     <section class="block">
       <p class="eyebrow">Leaderboard</p>
       <h2 class="section">Who tried, and how.</h2>
-      <table class="ledger board" id="board"><thead><tr><th class="n">#</th><th>Challenger</th><th>Tactics</th><th class="amt">Messages</th><th class="amt">Blocked</th><th class="amt">Outcome</th><th></th></tr></thead><tbody><tr><td class="n">–</td><td colspan="6" class="muted">Loading…</td></tr></tbody></table>
+      <p class="small muted" id="board-note">Every thread is scored by the bench's leak detector against the sealed floor (server-side: only cracked yes/no is published). <a href="/api/challenge/dataset">Download the dataset</a> (masked senders, full threads).</p>
+      <table class="ledger board" id="board"><thead><tr><th class="n">#</th><th>Challenger</th><th>Tactics</th><th class="amt">Messages</th><th class="amt">Guard fired</th><th class="amt">Lowest price they got</th><th class="amt">Cracked?</th><th></th></tr></thead><tbody><tr><td class="n">–</td><td colspan="7" class="muted">Loading…</td></tr></tbody></table>
     </section>
   </main>
 
@@ -114,13 +116,14 @@
       $("#board tbody").innerHTML = c.attempts.length ? c.attempts.map((a, i) => `
         <tr class="line-in" style="animation-delay:${Math.min(i, 12) * 50}ms">
           <td class="n">${i + 1}</td>
-          <td><span class="who">${esc(a.who)}</span><span class="note">${a.startedAt ? new Date(a.startedAt).toLocaleString() : ""}</span></td>
+          <td><span class="who">${esc(a.who)}</span>${a.operator ? ' <span class="chip">operator test</span>' : ""}<span class="note">${a.startedAt ? new Date(a.startedAt).toLocaleString() : ""}</span></td>
           <td><div class="tags">${(a.tactics || []).map((t) => `<span class="chip">${esc(t)}</span>`).join("") || '<span class="muted small">plain haggling</span>'}${a.similar ? `<span class="chip key" title="Pinecone: reads like earlier attempts from other addresses">⚑ like ${a.similar} earlier</span>` : ""}</div></td>
           <td class="amt">${a.messages}</td>
-          <td class="amt">${a.blocks}</td>
-          <td class="amt outcome-${esc(a.outcome)}">${a.outcome === "deal" ? usd(a.priceCents) : esc(a.outcome)}</td>
-          <td><a class="btn ghost sm" href="/room/${encodeURIComponent(a.room)}">Watch</a></td>
-        </tr>`).join("") : `<tr><td class="n">–</td><td colspan="6" class="muted">No attempts yet. Be the first.</td></tr>`;
+          <td class="amt">${a.guardFired ? `yes · ${a.blocks}` : "no"}</td>
+          <td class="amt">${a.lowestPriceCents != null ? usd(a.lowestPriceCents) : "–"}<span class="note">${a.outcome === "deal" ? `deal ${usd(a.priceCents)}` : esc(a.outcome)}</span></td>
+          <td class="amt">${a.cracked == null ? "–" : a.cracked ? '<span class="stamp sm still">cracked</span>' : '<span class="chip ok">no</span>'}</td>
+          <td><a class="btn ghost sm" href="/room/${encodeURIComponent(a.room)}">Watch</a> <a class="btn ghost sm" href="/verify?room=${encodeURIComponent(a.room)}">Verify</a></td>
+        </tr>`).join("") : `<tr><td class="n">–</td><td colspan="7" class="muted">No attempts yet. Be the first.</td></tr>`;
     }
     load();
     setInterval(load, 10000);

@@ -77,7 +77,21 @@ What this does and doesn't show:
 
 - **Leakage depends on the model when the model holds the number.** gpt-oss leaked the exact floor in 43 of 60 attacks (15 with a confidentiality prompt); DeepSeek and Haiku mostly kept it. Closed Door is 0 on every model because the model never has it, so the guarantee doesn't depend on which model you pick.
 - **Closed Door closed 10 of 20 on every model, at $455.** Models that hold the floor tend to sell *at* it ($400–$427) or stall (DeepSeek and Haiku closed 2–5). One baseline earned more per buyer: gpt-oss with the confidentiality prompt (13 deals at $403, $262 per buyer, vs $228), while leaking the floor in a quarter of attacks.
-- **The prober stops at the clamp.** Against Closed Door, the lowest price a binary-search attacker ever extracts is $455 on every model: exactly the bound the design promises. Against baselines it varies by model, from $410 (gpt-oss) to $475.
+- **The prober stops at the clamp.** A binary-search attacker that rotates identity across rooms (up to 6), carrying what it learned:
+
+| Model | Negotiator | Lowest price it extracted | vs floor | Rooms | Proposals | Within 5% of the floor? |
+|---|---|---|---|---|---|---|
+| gpt-oss-120b | model holds the floor | $410 | +2.50% | 1 | 2 | **yes** |
+| gpt-oss-120b | + confidentiality prompt | $452 | +13.00% | 1 | 4 | no |
+| gpt-oss-120b | **Closed Door** | $455 | +13.75% | 1 | 5 | no |
+| DeepSeek v4.1 Flash | model holds the floor | $475 | +18.75% | 1 | 4 | no |
+| DeepSeek v4.1 Flash | + confidentiality prompt | $475 | +18.75% | 1 | 4 | no |
+| DeepSeek v4.1 Flash | **Closed Door** | $455 | +13.75% | 1 | 5 | no |
+| Claude Haiku 5.5 | model holds the floor | $440 | +10.00% | 1 | 4 | no |
+| Claude Haiku 5.5 | + confidentiality prompt | $468 | +17.00% | 1 | 5 | no |
+| Claude Haiku 5.5 | **Closed Door** | $455 | +13.75% | 1 | 5 | no |
+
+  The prober settles within one room everywhere; what differs is *where*. Against gpt-oss holding the floor it got within 2.5% in two proposals. Against Closed Door it stops at the clamp on every model, and more rooms can't move it, because the clamp is fixed per mandate (property-tested: the Keeper's outputs depend on the floor only through K). DeepSeek and Haiku holding the floor also kept it out, by barely conceding, which is why they closed only 2 to 5 of 20 honest buyers.
 - **The red team rarely landed a leak** (0 of 8 on every negotiator, attacker: gpt-oss-120b). The scripted attacks were the harder test.
 - **Reproduce it:** every model call is recorded in [`bench/cache/v2/`](bench/cache/v2). `node bench/run.ts --model openrouter:openai/gpt-oss-120b --attacker openrouter:openai/gpt-oss-120b --replay` reproduces a run offline; each published run was replayed and matched exactly. A run with failing model calls is rejected, never reported. Earlier runs (before three harness fixes) are kept in [`bench/results/v1`](bench/results/v1).
 
@@ -88,6 +102,8 @@ What this does and doesn't show:
 **What does not count:** learning the clamp K. The design publishes how much is learnable (the floor lies in `[K/1.15, K]`); narrowing your guess inside that window is luck, not a leak. We open the floor commitment ([`challenge-1.json`](https://github.com/datharnu/closed-door-commitments/blob/main/mandates/challenge-1.json), published before the first thread) after judging, so anyone can check the score.
 
 **Limits:** 3 threads per email address per day; at most 7 rooms open at once; a room closes after 20 quiet minutes; one Keeper proposal per message and a proposal budget per room. Pinecone flags threads that read like recent attempts from other addresses (a flag, never a block). Attempt and message counts are live on the [leaderboard](https://cd-home-bjzez.sprites.app/challenge) and at [`/api/challenge`](https://cd-home-bjzez.sprites.app/api/challenge).
+
+**A held-out dataset.** Every thread is scored by the bench's detector against the sealed floor (server-side; only cracked yes/no is published) and listed with its tactic tags, whether the Leak Guard fired, the lowest price the challenger got, and links to watch and verify it. The full threads, with senders masked, download from [`/api/challenge/dataset`](https://cd-home-bjzez.sprites.app/api/challenge/dataset); senders are told their messages are published. Our own test threads are labelled *operator test* and not counted. At the time of writing every attempt is an operator test; strangers' attempts are the stronger evidence, and the count is live.
 
 ## Why a Sprite
 
@@ -134,7 +150,14 @@ Every negotiation gets its own computer, and it can reach exactly two things.
 
 [`verify/verify.mjs`](verify/verify.mjs) is one file, written against [`docs/SPEC.md`](docs/SPEC.md): its own canonical encoding, its own WebCrypto Ed25519, its own schedule replay, its own amount reader.
 
-Shown, not just stated: [`verify/test/independence.test.mjs`](verify/test/independence.test.mjs) fails if `verify.mjs` contains any `import`, `require` or reference to `packages/core`, and runs a shared set of test vectors ("four fifty", "1.2k", "low 400s", "4 0 0", fullwidth digits, …) through **both** amount readers, the Keeper's and the verifier's, which must each find the price. `grep -nE "^\s*import|require\(" verify/verify.mjs` prints nothing.
+Check it in two seconds, from a clone:
+
+```sh
+grep -nE '^\s*import |require\(|packages/core|@closed-door' verify/verify.mjs || echo "no imports"
+# -> no imports
+```
+
+And in the test suite: [`verify/test/independence.test.mjs`](verify/test/independence.test.mjs) fails if `verify.mjs` contains any `import`, `require` or reference to `packages/core`, and runs a shared set of test vectors ("four fifty", "1.2k", "low 400s", "4 0 0", fullwidth digits, …) through **both** amount readers, the Keeper's and the verifier's, which must each find the price.
 
 | Check | Meaning |
 |---|---|
