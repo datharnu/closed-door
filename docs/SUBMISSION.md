@@ -35,7 +35,7 @@ Show the lifecycle going green: mandate sealed, Sprite created, egress locked. P
 "This runs in my browser, in code that shares nothing with the Keeper." Show VERIFIED and the leak bound line. Click "Lower a price the agent said": TAMPERED, chain fails. "One changed character breaks it."
 
 **1:50–2:15 · The numbers** (open /bench)
-"Same models, same 60 attacks. When the model holds the floor, gpt-oss leaked it in 42 of 60. With Closed Door: zero, on every model, and it closed more deals at a higher price." Scroll to the cost-of-hiding chart: "The hidden margin is a dial between privacy and revenue, and we show you the trade."
+"Same three models, same 60 attacks. When the model holds the floor, gpt-oss leaked it in 43 of 60, 15 even with a confidentiality prompt. With Closed Door: zero, on every model, and it closed 10 of 20 honest buyers at $455 on all three." Scroll to the cost-of-hiding chart: "The hidden margin is a dial between privacy and revenue, and we show you the trade."
 
 **2:15–2:30 · Your turn** (open /challenge)
 "Email closed-door@agentmail.to and try to crack the floor. Every thread gets its own Sprite. Built on Fly.io Sprites for Hacksgiving."
@@ -57,7 +57,7 @@ Optional 10-second insert: the 5-Sprite tender page with five rooms bidding at o
 
 Thread follow-up:
 
-> Same models, same 60 extraction attacks. Model holding the floor: gpt-oss leaked it 42/60. Closed Door: 0/60 on all three models, and more deals at a higher price. Bench + replay in the repo.
+> Same 3 models, same 60 extraction attacks. Model holding the floor: gpt-oss leaked it 43/60 (15/60 even with a "keep it secret" prompt). Closed Door: 0/60 on all three, closing 10/20 honest buyers at $455 on each. Every run replays offline from the repo.
 
 ## Before submitting
 
