@@ -5,3 +5,5 @@ data/
 bench/runs/
 .DS_Store
 bench/results/scripted.json
+tools/video/out/
+tools/video/node_modules/

@@ -1,0 +1,11 @@
+{
+  "name": "closed-door-video",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "voice": "node --env-file=.env voice.mjs",
+    "record": "node record.mjs",
+    "assemble": "node assemble.mjs"
+  },
+  "dependencies": { "playwright": "1.60.0" }
+}

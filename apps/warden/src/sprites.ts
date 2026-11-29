@@ -18,19 +18,32 @@ export class SpritesApi {
     this.#base = base.replace(/\/$/, "");
   }
 
+  /** Retries transient upstream failures (5xx, network errors): every call we make is safe to repeat. */
   async #req(method: string, path: string, body?: BodyInit | object, headers: Record<string, string> = {}, timeoutMs = 60_000): Promise<Response> {
     const isRaw = typeof body === "string" || body instanceof Uint8Array || body instanceof ArrayBuffer;
-    const res = await fetch(this.#base + path, {
-      method,
-      headers: {
-        Authorization: `Bearer ${this.#token}`,
-        ...(body !== undefined && !isRaw ? { "Content-Type": "application/json" } : {}),
-        ...headers,
-      },
-      body: body === undefined ? undefined : isRaw ? (body as BodyInit) : JSON.stringify(body),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    return res;
+    let last: unknown = null;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      try {
+        const res = await fetch(this.#base + path, {
+          method,
+          headers: {
+            Authorization: `Bearer ${this.#token}`,
+            ...(body !== undefined && !isRaw ? { "Content-Type": "application/json" } : {}),
+            ...headers,
+          },
+          body: body === undefined ? undefined : isRaw ? (body as BodyInit) : JSON.stringify(body),
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+        if (res.status < 500 || attempt === 3) return res;
+        last = new Error(`${method} ${path} -> ${res.status}`);
+        await res.body?.cancel().catch(() => {});
+      } catch (e) {
+        last = e;
+        if (attempt === 3) throw e;
+      }
+      await new Promise((r) => setTimeout(r, 800 * 2 ** attempt));
+    }
+    throw last instanceof Error ? last : new Error(String(last));
   }
 
   async #json<T>(method: string, path: string, body?: object): Promise<T> {
@@ -40,8 +53,13 @@ export class SpritesApi {
     return (text ? JSON.parse(text) : {}) as T;
   }
 
-  create(name: string): Promise<SpriteInfo> {
-    return this.#json("POST", "/sprites", { name });
+  /** Create; if a retried create finds the Sprite already there, that's success. */
+  async create(name: string): Promise<SpriteInfo> {
+    const res = await this.#req("POST", "/sprites", { name });
+    const text = await res.text();
+    if (res.status === 409 || (res.status === 400 && /exist/i.test(text))) return this.get(name);
+    if (!res.ok) throw new Error(`POST /sprites -> ${res.status}: ${text.slice(0, 300)}`);
+    return JSON.parse(text) as SpriteInfo;
   }
 
   get(name: string): Promise<SpriteInfo> {
