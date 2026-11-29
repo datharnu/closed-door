@@ -4,7 +4,7 @@
 
 Closed Door is a personal negotiating agent that runs on [Fly.io Sprites](https://fly.io/sprites). It haggles from a disposable Sprite. A separate **Keeper** holds your floor and signs every price the agent is allowed to say. A **Leak Guard** reads every message before it leaves. And anyone can verify the deal in their browser, without trusting us.
 
-[Live site](https://cd-home-bjzez.sprites.app) · [Watch a live room](https://cd-home-bjzez.sprites.app) · [Verify a deal](https://cd-home-bjzez.sprites.app/verify) · [Crack the floor (email challenge)](https://cd-home-bjzez.sprites.app/challenge) · [Bench](https://cd-home-bjzez.sprites.app/bench) · [Protocol spec](docs/SPEC.md)
+**▶ [Watch the demo (2:42)](https://youtu.be/K6QKx3w6IvI)** · [Live site](https://cd-home-bjzez.sprites.app) · [Watch a live room](https://cd-home-bjzez.sprites.app) · [Verify a deal](https://cd-home-bjzez.sprites.app/verify) · [Crack the floor (email challenge)](https://cd-home-bjzez.sprites.app/challenge) · [Bench](https://cd-home-bjzez.sprites.app/bench) · [Protocol spec](docs/SPEC.md)
 
 Built for Fly.io Hacksgiving 2026, from scratch, during the week.
 
@@ -13,6 +13,8 @@ Built for Fly.io Hacksgiving 2026, from scratch, during the week.
 ---
 
 ## Judge it in five minutes
+
+**Demo video:** https://youtu.be/K6QKx3w6IvI · **Post:** https://x.com/OdunDev/status/2127066872113688950
 
 1. **Watch a live room.** On the [home page](https://cd-home-bjzez.sprites.app), press **Watch a live room**. A fresh Sprite boots, its network is locked to the Sprites gateway, and an attacker or a buyer negotiates with our agent. Each message shows the Keeper-signed price it carries, the buyer's words the Keeper read the offer from, and any draft the Leak Guard blocked, struck through with the reason.
 2. **Verify the deal.** Press **Verify this deal**. Nine checks run in your browser from [`verify/verify.mjs`](verify/verify.mjs), which shares no code with the Keeper.

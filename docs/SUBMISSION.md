@@ -16,7 +16,8 @@ Shorter variant:
 - Code: https://github.com/datharnu/closed-door  (create and push before submitting)
 - Live: https://cd-home-bjzez.sprites.app
 - Challenge inbox: closed-door@agentmail.to
-- Demo video: (YouTube/Loom link after recording)
+- Demo video: https://youtu.be/K6QKx3w6IvI
+- X post: https://x.com/OdunDev/status/2127066872113688950
 
 ## Demo video script (about 2:30)
 
@@ -65,8 +66,8 @@ Thread follow-up:
 ## Before submitting
 
 - [ ] Revoke the old warden token (Sprites → Tokens: only the newest `cd-room` token should remain)
-- [ ] Create the public GitHub repo and push
-- [ ] Decide the author credit in README.md (currently a TODO)
-- [ ] Record the video, upload, add the link to README.md and this file
-- [ ] Post on X tagging @flydotio
+- [x] Create the public GitHub repo and push
+- [x] Decide the author credit in README.md (@datharnu)
+- [x] Record the video, upload, add the link to README.md and this file
+- [x] Post on X tagging @flydotio
 - [ ] Submit the form with the code link, demo link and description
