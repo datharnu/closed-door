@@ -139,4 +139,4 @@ docs/SPEC.md     the protocol
 
 ## Credits
 
-Built with Claude Code for Fly.io Hacksgiving 2026. <!-- TODO: author credit as the author wants it -->
+Built by [@datharnu](https://github.com/datharnu) with Claude Code for Fly.io Hacksgiving 2026.
