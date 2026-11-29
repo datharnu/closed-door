@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Rooms — Closed Door</title>
+  <meta name="theme-color" content="#f4f1e6" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/cd.css" />
+  <link rel="stylesheet" href="/site.css" />
+</head>
+<body data-register="paper">
+  <header class="wrap nav">
+    <a class="brand" href="/"><svg viewBox="0 0 22 26" aria-hidden="true"><rect x="1.5" y="1.5" width="19" height="23" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="15" cy="13" r="1.7" fill="currentColor"/><path d="M15 14.4v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Closed Door</a>
+    <nav class="nav-links" aria-label="Primary"><a href="/#how">How it works</a><a href="/rooms" aria-current="page">Rooms</a><a href="/verify">Verify</a><a href="/challenge">Crack the floor</a></nav>
+  </header>
+  <main class="wrap" id="main" style="padding: 36px 0 20px">
+    <p class="eyebrow">The register</p>
+    <h1 class="display" style="font-size: clamp(2.2rem, 5vw, 3.8rem)">Every room, <em>on the record</em>.</h1>
+    <p class="lede">Each negotiation ran in its own Sprite. Open a live room to watch it, or any record to verify it.</p>
+    <table class="ledger" id="all" style="margin-top: 24px"><thead><tr><th class="n">#</th><th>Room</th><th>Counterparty</th><th>Started</th><th class="amt">Outcome</th><th></th></tr></thead><tbody><tr><td class="n">–</td><td colspan="5" class="muted">Loading…</td></tr></tbody></table>
+  </main>
+  <footer class="foot"><div class="wrap row"><span>Closed Door</span><span><a href="/">Home</a> · <a href="/verify">Verify</a></span></div></footer>
+  <script type="module">
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    const usd = (c) => (c == null ? "–" : "$" + (c / 100).toLocaleString("en-US"));
+    const live = await (await fetch("/api/rooms")).json();
+    const recs = await (await fetch("/api/records")).json();
+    const seen = new Set(live.map((r) => r.id));
+    const rows = [...live, ...recs.filter((id) => !seen.has(id)).map((id) => ({ id, status: "record", counterparty: "—" }))];
+    document.querySelector("#all tbody").innerHTML = rows.length ? rows.map((r, i) => `
+      <tr class="register-row line-in" style="animation-delay:${Math.min(i, 12) * 50}ms">
+        <td class="n">${i + 1}</td>
+        <td><a href="/room/${esc(r.id)}">${esc(r.id)}</a><span class="note">${esc(r.sprite ?? "")}</span></td>
+        <td>${esc(r.counterparty)}</td>
+        <td class="mono small">${r.createdAt ? new Date(r.createdAt).toLocaleString() : "—"}</td>
+        <td class="amt outcome-${esc(r.status)}">${r.status === "deal" ? usd(r.priceCents) : esc(r.status)}</td>
+        <td><a class="btn ghost sm" href="/verify?room=${encodeURIComponent(r.id)}">Verify</a></td>
+      </tr>`).join("") : `<tr><td class="n">–</td><td colspan="5" class="muted">No rooms yet.</td></tr>`;
+  </script>
+</body>
+</html>

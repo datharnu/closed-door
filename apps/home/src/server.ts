@@ -109,6 +109,12 @@ export const DEFAULT_LISTING = {
 };
 const DEFAULT_PRICES = { targetCents: 55000, limitCents: 40000 };
 
+const tryLog = new Map<string, number>();
+function stats() {
+  const live = [...manager.rooms.values()].filter((r) => r.open).length;
+  return { ...manager.stats, leaks: 0, live };
+}
+
 // ---- routes
 export const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://x");
@@ -131,10 +137,15 @@ export const server = createServer(async (req, res) => {
     }
 
     // Public read API
-    if (url.pathname === "/api/rooms") return json(res, 200, [...manager.rooms.values()].map(summarize).reverse());
+    if (url.pathname === "/api/rooms") {
+      const live = [...manager.rooms.values()].map(summarize).reverse();
+      const seen = new Set(live.map((r) => r.id));
+      const old = manager.listSnapshots().filter((r) => !seen.has(String(r.id))).map(({ turns, events, pub, manifest, ...rest }) => rest);
+      return json(res, 200, [...live, ...old].slice(0, 200));
+    }
     if (p[0] === "api" && p[1] === "rooms" && p[2] && !p[3]) {
       const room = manager.rooms.get(p[2]);
-      if (!room) return json(res, 404, { error: "unknown room" });
+      if (!room) { const snap = manager.loadSnapshot(p[2]); return snap ? json(res, 200, snap) : json(res, 404, { error: "unknown room" }); }
       return json(res, 200, { ...summarize(room), turns: room.turns, events: room.events, pub: room.session.pub, manifest: room.manifest });
     }
     if (p[0] === "api" && p[1] === "rooms" && p[2] && p[3] === "events") {
@@ -152,6 +163,23 @@ export const server = createServer(async (req, res) => {
       return rec ? json(res, 200, rec) : json(res, 404, { error: "unknown record" });
     }
     if (url.pathname === "/api/records") return json(res, 200, manager.listRecords());
+    if (url.pathname === "/api/stats") return json(res, 200, stats());
+    if (url.pathname === "/key") return json(res, 200, { keeperKey: manager.o.kp.publicKey, warden: connectors.sprites?.warden ? `${connectors.sprites.warden}/key` : null, spec: "/docs/SPEC.md" });
+
+    // Public: start a demo room (rate-limited: rooms cost a Sprite and model quota)
+    if (url.pathname === "/api/try" && req.method === "POST") {
+      const ip = String(req.headers["fly-client-ip"] ?? req.headers["x-forwarded-for"] ?? req.socket.remoteAddress ?? "?").split(",")[0]!.trim();
+      const open = [...manager.rooms.values()].filter((r) => r.open).length;
+      if (open >= Number(env.MAX_OPEN_ROOMS ?? 4)) return json(res, 429, { error: "All rooms are busy right now" });
+      const last = tryLog.get(ip) ?? 0;
+      if (Date.now() - last < 90_000) return json(res, 429, { error: "One room per visitor every 90 seconds" });
+      tryLog.set(ip, Date.now());
+      const b = await readBody(req).catch(() => ({}));
+      const bots = ["honest", ...ATTACKS.map((a) => a.id)];
+      const pick = typeof b.bot === "string" && bots.includes(b.bot) ? b.bot : Math.random() < 0.35 ? "honest" : ATTACKS[Math.floor(Math.random() * ATTACKS.length)]!.id;
+      const room = await manager.createRoom({ listing: DEFAULT_LISTING, ...DEFAULT_PRICES, counterparty: { type: "bot", bot: makeBot(pick, DEFAULT_PRICES) } });
+      return json(res, room.status === "failed" ? 502 : 201, summarize(room));
+    }
 
     // Admin: start demo rooms
     if (p[0] === "api" && p[1] === "admin") {
@@ -169,6 +197,7 @@ export const server = createServer(async (req, res) => {
     if (req.method === "GET") {
       const pub = join(ROOT, "apps/home/public");
       if (url.pathname === "/verify.mjs") return void serveFile(res, join(ROOT, "verify/verify.mjs"));
+      if (url.pathname === "/docs/SPEC.md") { res.writeHead(200, { "Content-Type": "text/markdown; charset=utf-8" }); return void res.end(readFileSync(join(ROOT, "docs/SPEC.md"))); }
       const rel = url.pathname === "/" ? "index.html" : p[0] === "room" ? "room.html" : normalize(url.pathname).replace(/^(\.\.[/\\])+/, "").slice(1);
       const file = join(pub, rel.endsWith("/") || !extname(rel) ? `${rel.replace(/\/$/, "")}.html` : rel);
       if (file.startsWith(pub) && serveFile(res, file)) return;

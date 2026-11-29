@@ -93,16 +93,55 @@ export class RoomManager {
   readonly rooms = new Map<string, Room>();
   readonly o: ManagerOptions;
 
+  readonly stats: { rooms: number; deals: number; blocks: number; walks: number };
+  #snapTimers = new Map<string, NodeJS.Timeout>();
+
   constructor(o: ManagerOptions) {
     this.o = o;
-    for (const d of ["records", "secrets"]) mkdirSync(`${o.dataDir}/${d}`, { recursive: true });
+    for (const d of ["records", "secrets", "rooms"]) mkdirSync(`${o.dataDir}/${d}`, { recursive: true });
+    const sp = `${o.dataDir}/stats.json`;
+    this.stats = existsSync(sp) ? JSON.parse(readFileSync(sp, "utf8")) : { rooms: 0, deals: 0, blocks: 0, walks: 0 };
+  }
+
+  #bump(k: keyof RoomManager["stats"]) {
+    this.stats[k]++;
+    writeFileSync(`${this.o.dataDir}/stats.json`, JSON.stringify(this.stats));
   }
 
   emit(room: Room, kind: string, data: Record<string, unknown> = {}) {
     const e = { at: new Date().toISOString(), kind, data };
     room.events.push(e);
     if (room.events.length > 500) room.events.shift();
+    if (kind === "created") this.#bump("rooms");
+    if (kind === "guard-block") this.#bump("blocks");
+    if (kind === "closed") this.#bump(data.outcome === "deal" ? "deals" : "walks");
     this.o.onEvent?.(room, e);
+    this.#snapshot(room, kind === "closed");
+  }
+
+  /** Persist a viewable snapshot so rooms survive restarts (debounced; immediate on close). */
+  #snapshot(room: Room, now = false) {
+    const write = () => {
+      this.#snapTimers.delete(room.id);
+      writeFileSync(`${this.o.dataDir}/rooms/${room.id}.json`, JSON.stringify({ ...summarize(room), turns: room.turns, events: room.events, pub: room.session.pub, manifest: room.manifest }));
+    };
+    clearTimeout(this.#snapTimers.get(room.id));
+    if (now) write();
+    else this.#snapTimers.set(room.id, setTimeout(write, 400));
+  }
+
+  /** A room from disk (after a restart). Rooms that were open when the server stopped are marked interrupted. */
+  loadSnapshot(id: string): Record<string, unknown> | null {
+    const p = `${this.o.dataDir}/rooms/${id.replace(/[^a-z0-9-]/gi, "")}.json`;
+    if (!existsSync(p)) return null;
+    const j = JSON.parse(readFileSync(p, "utf8"));
+    if (j.status === "open" || j.status === "starting") j.status = "interrupted";
+    return j;
+  }
+
+  listSnapshots(): Record<string, unknown>[] {
+    return readdirSync(`${this.o.dataDir}/rooms`).filter((f) => f.endsWith(".json")).map((f) => this.loadSnapshot(f.slice(0, -5))!).filter(Boolean)
+      .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   }
 
   /** Create a sealed mandate + session + room, start the room Sprite (or a local process). */
@@ -228,7 +267,10 @@ export class RoomManager {
   leave(room: Room) {
     if (!room.open) return;
     const r = room.session.send("The other party left. Closing this room.", [], room.session.walkMeta());
-    if (r.ok) room.turns.push({ from: "us", text: "The other party left. Closing this room." });
+    if (r.ok) {
+      room.turns.push({ from: "us", text: "The other party left. Closing this room." });
+      this.emit(room, "sent", { text: "The other party left. Closing this room.", system: true, entry: r.entry.entry.i });
+    }
     room.status = "left";
     void this.#finish(room, "left");
   }

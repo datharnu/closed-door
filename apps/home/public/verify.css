@@ -1,0 +1,30 @@
+.v-head { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 40px; align-items: end; padding: 40px 0 30px; }
+@media (max-width: 960px) { .v-head { grid-template-columns: 1fr; } }
+.v-title { font-size: clamp(2.3rem, 5vw, 4rem); }
+.v-form textarea { width: 100%; margin: 8px 0 12px; font: .9rem/1.4 var(--mono); padding: 10px 12px; border: 1.5px solid var(--rule-strong); background: #fffdf6; color: var(--ink); border-radius: 2px; resize: vertical; }
+.row-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+
+.v-result { padding-bottom: 40px; }
+.v-summary { margin-bottom: 26px; }
+.v-sum-grid { display: grid; grid-template-columns: 1.2fr .8fr 1.2fr 1fr; gap: 18px; padding-right: 180px; }
+.v-sum-grid p { margin: 4px 0 0; }
+@media (max-width: 860px) { .v-sum-grid { grid-template-columns: 1fr 1fr; padding-right: 0; } }
+.v-stamp { position: absolute; right: 22px; top: 50%; transform: translateY(-50%); }
+.v-stamp .stamp { font-size: 1.3rem; padding: 8px 16px 6px; }
+@media (max-width: 860px) { .v-stamp { position: static; transform: none; margin-top: 16px; } }
+
+.tamper { margin: 0 0 22px; }
+.tamper-btns { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+
+.checks-table td:nth-child(3) { color: var(--ink-2); font-size: .92rem; }
+.checks-table .res .stamp { font-size: .72rem; padding: 3px 8px 2px; border-width: 3px; }
+.checks-table tr { animation: lineIn .5s var(--ease) backwards; }
+
+.v-tx-title { margin-top: 46px; }
+.tx { list-style: none; padding: 0; margin: 0; border-left: 1.5px solid var(--rule-strong); }
+.tx li { position: relative; padding: 12px 0 14px 22px; border-bottom: 1px solid var(--rule); }
+.tx li::before { content: ""; position: absolute; left: -6px; top: 17px; width: 9px; height: 9px; background: var(--bg); border: 1.5px solid var(--rule-strong); border-radius: 50%; }
+.tx .meta { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font: .74rem var(--mono); color: var(--muted); }
+.tx .body { margin: 6px 0 4px; }
+.tx li.bad { background: color-mix(in srgb, var(--sig-stop) 6%, transparent); }
+.tx li.bad::before { border-color: var(--sig-stop); background: var(--sig-stop); }

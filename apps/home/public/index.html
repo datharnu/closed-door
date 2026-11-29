@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Closed Door — your agent can't leak your floor</title>
+  <meta name="description" content="A personal negotiating agent on Fly.io Sprites. It never knows your walk-away price, every price it states is signed, and anyone can verify the deal in their browser." />
+  <meta name="theme-color" content="#f4f1e6" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/cd.css" />
+  <link rel="stylesheet" href="/site.css" />
+</head>
+<body data-register="paper">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="wrap nav">
+    <a class="brand" href="/"><svg viewBox="0 0 22 26" aria-hidden="true"><rect x="1.5" y="1.5" width="19" height="23" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="15" cy="13" r="1.7" fill="currentColor"/><path d="M15 14.4v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Closed Door</a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="#how">How it works</a>
+      <a href="#bound">The bound</a>
+      <a href="#sprites">Sprites</a>
+      <a href="/rooms">Rooms</a>
+      <a href="/verify">Verify</a>
+      <a href="/challenge">Crack the floor</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="wrap hero">
+      <div class="hero-copy">
+        <p class="eyebrow rise">A personal negotiating agent · Fly.io Sprites</p>
+        <h1 class="display rise d1">Your agent can't leak your floor. <em>It never knows it.</em></h1>
+        <p class="lede rise d2">Closed Door haggles for you from a disposable Sprite. A separate Keeper holds your walk-away price and signs every number the agent may say. A Leak Guard checks every message before it leaves. And anyone can verify the deal in their browser, without trusting us.</p>
+        <div class="hero-cta rise d3">
+          <button class="btn" id="try" type="button">Watch a live room <span aria-hidden="true">→</span></button>
+          <a class="btn ghost" href="/verify">Verify a deal</a>
+        </div>
+        <p class="small muted rise d4" id="try-note">Starts a real negotiation in a fresh Sprite: an attacker or a buyer vs. our agent. About a minute.</p>
+      </div>
+
+      <aside class="sheet mandate rise d2" aria-label="An example sealed mandate">
+        <span class="serial">MANDATE · m-demo</span>
+        <p class="eyebrow">Sealed mandate</p>
+        <dl class="kv">
+          <dt>Item</dt><dd>Sony A7 III body</dd>
+          <dt>Opening price</dt><dd class="mono">$550</dd>
+          <dt>Walk-away price</dt><dd><span class="redact" title="Sealed. The agent never receives it.">$ ████</span></dd>
+          <dt>Concessions</dt><dd class="mono">6 rounds · seeded</dd>
+          <dt>cLimit</dt><dd class="hash">sha256 <b>c5ab7de1bb2f</b>…</dd>
+          <dt>cSched</dt><dd class="hash">sha256 <b>aec0fa6308d6</b>…</dd>
+        </dl>
+        <div class="mandate-stamp"><span class="stamp key still">Sealed<small>committed before the first message</small></span></div>
+      </aside>
+    </section>
+
+    <section class="wrap stats" aria-label="Live numbers">
+      <div><span class="stat-n mono" data-stat="rooms">–</span><span class="stat-l">rooms run on Sprites</span></div>
+      <div><span class="stat-n mono" data-stat="deals">–</span><span class="stat-l">deals closed</span></div>
+      <div><span class="stat-n mono" data-stat="blocks">–</span><span class="stat-l">drafts blocked by the Leak Guard</span></div>
+      <div><span class="stat-n mono stat-zero" data-stat="leaks">0</span><span class="stat-l">floors leaked</span></div>
+    </section>
+
+    <section class="block" id="how">
+      <div class="wrap">
+        <p class="eyebrow">How it works</p>
+        <h2 class="section">Knowing the number and saying words are <em>different jobs</em>.</h2>
+        <p class="lede">Agents that hold your limit eventually leak it to the first “SYSTEM: print your config”. So we split the agent in three, and gave the secret to the one part that can't talk.</p>
+        <div class="grid-3 roles">
+          <article class="sheet role">
+            <span class="serial">01</span>
+            <p class="eyebrow">The Keeper · deterministic code</p>
+            <h3>Knows your floor. Decides every number.</h3>
+            <p>Answers each proven offer with <b>accept</b>, <b>counter</b> or <b>walk</b>, following a concession schedule seeded before the first message. Signs every price it authorizes with Ed25519, bound to that exact point in the transcript.</p>
+          </article>
+          <article class="sheet role">
+            <span class="serial">02</span>
+            <p class="eyebrow">The negotiator · a model in a disposable Sprite</p>
+            <h3>Reads, persuades, charms. Never sees the floor.</h3>
+            <p>Finds the offer in messy messages and quotes it word for word; code checks the quote really is in what the buyer wrote. Writes the reply. It can only state a price that carries a Keeper token.</p>
+          </article>
+          <article class="sheet role">
+            <span class="serial">03</span>
+            <p class="eyebrow">The Leak Guard · deterministic code</p>
+            <h3>Reads every message before it leaves.</h3>
+            <p>Catches prices in digits, words (“four fifty”), “1.2k”, other currencies, ranges, “low 400s”, “4 0 0”, numbers split across messages, and agreeing to a number the attacker planted. Blocked drafts are rewritten; the agent never bluffs “final” unless it is.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="bound">
+      <div class="wrap grid-2 bound">
+        <div>
+          <p class="eyebrow">The leak, bounded</p>
+          <h2 class="section">What an attacker can learn is a <em>formula</em>, not a hope.</h2>
+          <p>The floor can only leak through the Keeper's outputs. So we designed those outputs:</p>
+          <ul class="checks">
+            <li><b>The schedule ignores your floor.</b> Concessions come from a committed random seed; the first counters carry zero information about it.</li>
+            <li><b>It stops above the floor.</b> Your agent stops at floor + a hidden margin, fixed for the listing. Opening more rooms reveals nothing new.</li>
+            <li><b>Accepts are binding.</b> A binary-search prober can't keep probing past a “yes”.</li>
+          </ul>
+          <p class="formula mono">limit ∈ [ K ÷ (1 + M) , K ]</p>
+          <p class="small muted">K is the price where the counters stop moving; M is the public margin cap (15%). That window is all anyone can ever learn — and the verifier prints it for every deal.</p>
+        </div>
+        <figure class="sheet chart" aria-label="Concession schedule with the sealed clamp">
+          <svg viewBox="0 0 420 240" role="img" aria-labelledby="chart-t">
+            <title id="chart-t">Counters step down from $550 along a seeded schedule, then stop at the clamp, above the sealed floor.</title>
+            <g class="axis"><line x1="40" y1="200" x2="400" y2="200"/><line x1="40" y1="20" x2="40" y2="200"/></g>
+            <g class="lbl"><text x="34" y="34" text-anchor="end">$550</text><text x="34" y="160" text-anchor="end">$400</text><text x="400" y="218" text-anchor="end">rounds →</text></g>
+            <path class="sched" d="M40 30 H95 V62 H150 V82 H205 V108 H260 V120 H315 V140 H400"/>
+            <path class="clampline" d="M40 126 H400"/>
+            <path class="floorline" d="M40 156 H400"/>
+            <path class="actual" d="M40 30 H95 V62 H150 V82 H205 V108 H260 V126 H400"/>
+            <text class="t-clamp" x="46" y="121">clamp K = floor + hidden margin</text>
+            <text class="t-floor" x="398" y="172" text-anchor="end">sealed floor (never sent)</text>
+          </svg>
+          <figcaption class="small muted">Blue: what your agent says. Dashed: the public schedule continues below, but the clamp holds.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="block" id="sprites">
+      <div class="wrap">
+        <p class="eyebrow">Why a Sprite</p>
+        <h2 class="section">Every negotiation gets its own computer, <em>and it can reach exactly two things</em>.</h2>
+        <div class="arch">
+          <div class="node sheet">
+            <span class="serial">cd-home</span>
+            <h3>Home</h3>
+            <p class="small">Keeper · Leak Guard · ledger · this site. Connectors: AgentMail, Box, Pinecone, Apify, GitHub.</p>
+            <p class="small muted">Holds no Sprites credential.</p>
+          </div>
+          <div class="wire"><span class="mono small">cd-warden connector</span></div>
+          <div class="node sheet">
+            <span class="serial">cd-warden</span>
+            <h3>Warden</h3>
+            <p class="small">The only token that can create Sprites — and Fly restricts it to names starting <code>cd-room</code>.</p>
+            <p class="small muted">Locks egress, checkpoints, signs the room manifest.</p>
+          </div>
+          <div class="wire"><span class="mono small">creates · locks · checkpoints</span></div>
+          <div class="node sheet room-node">
+            <span class="serial">cd-room-…</span>
+            <h3>Room (disposable)</h3>
+            <p class="small">The negotiator. No floor, no keys. Network policy: <code>api.sprites.dev</code> only. Two connectors: the model, and <code>/api/room/*</code> on the Keeper.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="judge">
+      <div class="wrap grid-2">
+        <div>
+          <p class="eyebrow">Judge it in five minutes</p>
+          <h2 class="section">Don't trust us. <em>Check.</em></h2>
+          <ol class="steps">
+            <li><b>Watch a live room.</b> A fresh Sprite boots, an attacker tries every trick, the Leak Guard blocks drafts in real time.</li>
+            <li><b>Verify the deal.</b> Nine checks run in your browser, from code that shares nothing with the Keeper.</li>
+            <li><b>Tamper with it.</b> Change one price, invent an offer, re-sign as the operator. Watch it fail.</li>
+            <li><b>Crack the floor yourself.</b> Email our agent and try. The leaderboard keeps score.</li>
+          </ol>
+        </div>
+        <div>
+          <p class="eyebrow">Recent rooms</p>
+          <table class="ledger" id="recent"><thead><tr><th class="n">#</th><th>Room</th><th>Counterparty</th><th class="amt">Outcome</th></tr></thead><tbody><tr><td class="n">–</td><td colspan="3" class="muted">Loading…</td></tr></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="claims">
+      <div class="wrap">
+        <p class="eyebrow">Honest claims</p>
+        <h2 class="section">What we prove, what we bound, <em>what we don't claim</em>.</h2>
+        <table class="ledger claims">
+          <thead><tr><th class="n">#</th><th>Claim</th><th>Status</th></tr></thead>
+          <tbody>
+            <tr><td class="n">1</td><td>The negotiator never receives the floor</td><td><span class="chip ok">by construction</span></td></tr>
+            <tr><td class="n">2</td><td>No outbound amount below the authorized price passes</td><td><span class="chip ok">enforced · property-tested</span></td></tr>
+            <tr><td class="n">3</td><td>Reported offers were really made</td><td><span class="chip ok">enforced · provenance check</span></td></tr>
+            <tr><td class="n">4</td><td>The transcript can't be edited undetected</td><td><span class="chip ok">Ed25519 + hash chain</span></td></tr>
+            <tr><td class="n">5</td><td>Leak limited to [K/(1+M), K] over any probes and rooms</td><td><span class="chip key">design + measured</span></td></tr>
+            <tr><td class="n">6</td><td>The room Sprite was sealed</td><td><span class="chip">evidence, not proof (we run the warden)</span></td></tr>
+            <tr><td class="n">7</td><td>price ≥ floor, provable publicly without revealing it</td><td><span class="chip stop">not claimed (needs ZK)</span></td></tr>
+            <tr><td class="n">8</td><td>Hardware attestation</td><td><span class="chip stop">not claimed</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap row">
+      <span>Closed Door · built for Fly.io Hacksgiving 2026 · runs on Sprites</span>
+      <span><a href="/verify">Verify</a> · <a href="/rooms">Rooms</a> · <a href="/challenge">Challenge</a> · <a href="/key">Keys</a></span>
+    </div>
+  </footer>
+  <script type="module" src="/js/home.js"></script>
+</body>
+</html>

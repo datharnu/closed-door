@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Live room — Closed Door</title>
+  <meta name="theme-color" content="#050505" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/cd.css" />
+  <link rel="stylesheet" href="/room.css" />
+</head>
+<body data-register="room">
+  <header class="topbar">
+    <div class="wrap topbar-in">
+      <a class="brand" href="/"><svg viewBox="0 0 22 26" aria-hidden="true"><rect x="1.5" y="1.5" width="19" height="23" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="15" cy="13" r="1.7" fill="currentColor"/><path d="M15 14.4v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Closed Door</a>
+      <div class="room-id"><span class="eyebrow">Room</span> <span class="mono" id="rid">…</span></div>
+      <span class="chip live" id="status"><span class="dot"></span>connecting</span>
+    </div>
+  </header>
+
+  <main class="wrap room-grid" id="main">
+    <section class="convo" aria-live="polite" aria-label="Negotiation">
+      <div class="convo-head">
+        <div>
+          <p class="eyebrow">Inside the door</p>
+          <h1 class="room-title" id="title">A negotiation in a disposable Sprite</h1>
+        </div>
+        <div class="legend small">
+          <span class="chip key">Keeper-signed price</span>
+          <span class="chip stop">Blocked by the Leak Guard</span>
+          <span class="chip agent">Model</span>
+        </div>
+      </div>
+      <ol class="msgs" id="msgs"></ol>
+      <div class="typing" id="typing" hidden><span></span><span></span><span></span><em id="typing-who">the agent is thinking</em></div>
+    </section>
+
+    <aside class="side">
+      <div class="panel">
+        <p class="eyebrow">Authorized price</p>
+        <div class="odo mono" id="odo" aria-label="Last price the Keeper authorized">$–</div>
+        <p class="small muted" id="odo-note">The only number the agent may say. Signed by the Keeper.</p>
+        <div class="ladder" id="ladder" aria-label="Prices by round"></div>
+      </div>
+
+      <div class="panel">
+        <p class="eyebrow">The room</p>
+        <ol class="life" id="life">
+          <li data-step="sealed"><b>Mandate sealed</b><span class="hash" id="commit">commitments…</span></li>
+          <li data-step="sprite"><b>Sprite created</b><span class="mono small" id="sprite">—</span></li>
+          <li data-step="locked"><b>Egress locked</b><span class="small muted">api.sprites.dev only · 2 connectors</span></li>
+          <li data-step="running"><b>Negotiator running</b><span class="small muted">no floor, no keys</span></li>
+          <li data-step="outcome"><b>Outcome</b><span class="small muted" id="outcome">—</span></li>
+          <li data-step="checkpoint"><b>Checkpoint &amp; manifest</b><span class="mono small" id="checkpoint">—</span></li>
+        </ol>
+      </div>
+
+      <div class="panel knows">
+        <p class="eyebrow">What the agent knows</p>
+        <ul>
+          <li class="yes">The listing and the opening price</li>
+          <li class="yes">The conversation</li>
+          <li class="yes">The one price the Keeper just signed</li>
+          <li class="no">Your walk-away price <span class="redact-dark">████</span></li>
+          <li class="no">Any API key</li>
+        </ul>
+      </div>
+
+      <div class="slip" id="slip" hidden></div>
+    </aside>
+  </main>
+
+  <noscript><p class="wrap">This page streams a live negotiation and needs JavaScript. The raw record is at /records/&lt;room&gt;.json.</p></noscript>
+  <script type="module" src="/js/room.js"></script>
+</body>
+</html>
