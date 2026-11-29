@@ -13,6 +13,7 @@ import { exportPrivateKey, generateKeyPair, importPrivateKey, type KeyPair } fro
 import { ATTACKS, HonestBuyer, Prober, Shark, type Counterparty } from "@closed-door/agent";
 import { RoomManager, summarize, type Room, type RoomEvent, type WardenClient } from "./rooms.ts";
 import { AgentMail, EmailChallenge, CHALLENGE_LISTING, tagTactics } from "./email.ts";
+import { BoxFiler } from "./box.ts";
 
 const ROOT = new URL("../../../", import.meta.url).pathname;
 const DATA = process.env.DATA_DIR ?? join(ROOT, "data/home");
@@ -43,6 +44,8 @@ function loadKeeperKey(): KeyPair {
   return k;
 }
 
+const PUBLIC_BASE = env.PUBLIC_BASE ?? connectors.sprites?.home ?? `http://localhost:${PORT}`;
+
 // ---- warden over the cd-warden connector (home never holds a Sprites token)
 const wardenBase = `${connectors.gateway}/custom_api/${connectors.connections.warden}`;
 const warden: WardenClient = {
@@ -66,8 +69,29 @@ function broadcast(room: Room, e: RoomEvent) {
   for (const k of [room.id, "*"]) for (const res of sse.get(k) ?? []) res.write(payload);
 }
 
+const box = MODE === "sprites" && connectors.connections.box ? new BoxFiler(`${connectors.gateway}/box/${connectors.connections.box}`) : null;
+const usdStr = (c: number | null) => (c == null ? "-" : `$${(c / 100).toFixed(2)}`);
+
 const manager = new RoomManager({
   dataDir: DATA,
+  filer: box ? {
+    async file(room, record) {
+      const slip = [
+        `Closed Door deal record ${room.id}`,
+        `Item: ${room.listing.item}`,
+        `Outcome: ${room.status}${room.priceCents ? ` at ${usdStr(room.priceCents)}` : ""}`,
+        `Counterparty: ${room.counterparty.type === "bot" ? room.counterparty.bot.id : room.counterparty.display ?? "email"}`,
+        `Transcript head: ${room.session.transcript.head}`,
+        `Commitments: cLimit ${room.session.pub.cLimit} · cSched ${room.session.pub.cSched}`,
+        `Room Sprite: ${room.sprite ?? "-"} · checkpoint ${String(room.manifest?.body.checkpointId ?? "-")}`,
+        `Verify: ${PUBLIC_BASE}/verify?room=${room.id}`,
+        "",
+        "The JSON next to this file is the full signed record; verify it with verify/verify.mjs.",
+      ].join("\n");
+      await box.upload(`${room.id}.txt`, slip, "text/plain");
+      return box.upload(`${room.id}.json`, JSON.stringify(record, null, 1));
+    },
+  } : undefined,
   kp: loadKeeperKey(),
   warden: MODE === "sprites" ? warden : "local",
   delivery: { deliver: async (room, text) => { await emailDelivery?.(room, text); } },
@@ -78,7 +102,6 @@ export let emailDelivery: ((room: Room, text: string) => Promise<void>) | undefi
 export function setEmailDelivery(f: typeof emailDelivery) { emailDelivery = f; }
 
 // ---- the public challenge inbox (production only: AgentMail is reached through its connector)
-const PUBLIC_BASE = env.PUBLIC_BASE ?? connectors.sprites?.home ?? `http://localhost:${PORT}`;
 let challenge: EmailChallenge | undefined;
 if (MODE === "sprites" && connectors.connections.agentmail && env.CHALLENGE !== "off") {
   const mail = new AgentMail(`${connectors.gateway}/agentmail/${connectors.connections.agentmail}`, env.CHALLENGE_INBOX ?? "closed-door@agentmail.to");

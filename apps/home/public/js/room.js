@@ -114,6 +114,11 @@ function render() {
   const cp = man?.body?.checkpointId ?? man?.checkpointId;
   $("#checkpoint").textContent = cp ? `checkpoint ${cp} · manifest signed` : kinds.has("closing") ? "checkpointing…" : "—";
 
+  const filed = state.events.find((e) => e.kind === "filed")?.data;
+  const filedErr = state.events.find((e) => e.kind === "filed-error");
+  step("filed", filed ? "done" : filedErr ? "bad" : kinds.has("closed") ? "active" : "");
+  $("#filed").textContent = filed ? `${filed.name} · Box file ${filed.id}` : filedErr ? "filing failed" : kinds.has("closed") ? "uploading…" : "—";
+
   // status chip
   const st = $("#status");
   st.className = `chip ${state.status === "deal" ? "ok" : ended || failed ? "stop" : "live key"}`;
@@ -167,7 +172,7 @@ async function load() {
     const e = JSON.parse(m.data);
     state.events.push(e);
     if (e.kind === "sprite-open") state.sprite = e.data.sprite;
-    if (["closed", "sent", "closing", "manifest"].includes(e.kind)) {
+    if (["closed", "sent", "closing", "manifest", "filed"].includes(e.kind)) {
       const s = await (await fetch(`/api/rooms/${encodeURIComponent(id)}`)).json();
       Object.assign(state, { status: s.status, priceCents: s.priceCents, manifest: s.manifest, sprite: s.sprite });
       if (e.kind === "closed") {

@@ -83,7 +83,13 @@ export class Room {
   }
 }
 
+export interface Filer {
+  /** Archive a closed room's record (Box). Returns a reference shown on the room page. */
+  file(room: Room, record: DealRecord): Promise<{ id: string; name: string } | null>;
+}
+
 export interface ManagerOptions {
+  filer?: Filer;
   dataDir: string;
   kp: KeyPair;
   warden: WardenClient | "local";
@@ -355,6 +361,11 @@ export class RoomManager {
     }
     this.saveRecord(room);
     this.emit(room, "closed", { outcome, priceCents: room.priceCents });
+    if (this.o.filer) {
+      this.o.filer.file(room, this.record(room))
+        .then((f) => { if (f) this.emit(room, "filed", { where: "box", ...f }); })
+        .catch((e) => this.emit(room, "filed-error", { where: "box", error: String(e).slice(0, 200) }));
+    }
     const t = room.tender ? this.tenders.get(room.tender) : undefined;
     if (t) writeFileSync(`${this.o.dataDir}/rooms/${t.id}.tender.json`, JSON.stringify(t));
   }

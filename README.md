@@ -62,7 +62,7 @@ Every negotiation gets its own computer, and it can reach exactly two things.
         ▼                                                      ▼
 ┌──────────── cd-home (public Sprite URL) ─────────────────────────────────────┐
 │ Keeper · Leak Guard · provenance · ledger · live rooms · /verify · /bench    │
-│ connectors: AgentMail · models (Box · Pinecone · Apify · GitHub in progress) │
+│ connectors: AgentMail · Box · models (Pinecone · Apify · GitHub in progress)  │
 │ holds NO Sprites credential                                                  │
 └──────┬─────────────────────────────────────▲─────────────────────────────────┘
        │ custom connector "cd-warden"        │ custom connector "cd-mandate"
@@ -88,7 +88,8 @@ Every negotiation gets its own computer, and it can reach exactly two things.
 | **OpenRouter** (Claude Haiku 5.5, gpt-oss-120b) · **Gemini** | the negotiator's model, with a fallback chain |
 | **AgentMail** | the public attack surface: `closed-door@agentmail.to` |
 | **Custom API** `cd-mandate`, `cd-warden` | room → Keeper (allow-listed), home → warden |
-| **Box** · **Pinecone** · **Apify** · **GitHub** | *in progress:* signed deal records · repeat-prober memory · price comps · public commitments |
+| **Box** | every closed room's signed record (JSON) and a readable slip, filed to "Closed Door deal records" |
+| **Pinecone** · **Apify** · **GitHub** | *in progress:* repeat-prober memory · price comps · public commitments |
 
 ## Verify
 
