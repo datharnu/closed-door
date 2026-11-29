@@ -52,14 +52,34 @@ const PUBLIC_BASE = env.PUBLIC_BASE ?? connectors.sprites?.home ?? `http://local
 
 // ---- warden over the cd-warden connector (home never holds a Sprites token)
 const wardenBase = `${connectors.gateway}/custom_api/${connectors.connections.warden}`;
+/** Retries on network errors and gateway 5xx (a waking Sprite can answer 502 once). */
+async function wardenFetch(path: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+  let last: unknown = null;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      const res = await fetch(`${wardenBase}${path}`, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+      if (res.status < 500) return res;
+      last = new Error(`warden ${res.status}`);
+    } catch (e) {
+      last = e;
+    }
+    await new Promise((r) => setTimeout(r, 1500 * 2 ** attempt));
+  }
+  throw last instanceof Error ? last : new Error(String(last));
+}
+
 const warden: WardenClient = {
   async create(room, cap) {
-    const res = await fetch(`${wardenBase}/rooms`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ room, cap }), signal: AbortSignal.timeout(120_000) });
-    const j = await res.json().catch(() => ({}));
-    return res.ok ? { ok: true, sprite: j.sprite } : { ok: false, error: j.error ?? `warden ${res.status}` };
+    try {
+      const res = await wardenFetch("/rooms", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ room, cap }) }, 120_000);
+      const j = await res.json().catch(() => ({}));
+      return res.ok ? { ok: true, sprite: j.sprite } : { ok: false, error: j.error ?? `warden ${res.status}` };
+    } catch (e) {
+      return { ok: false, error: String(e) };
+    }
   },
   async close(room, head, outcome) {
-    const res = await fetch(`${wardenBase}/rooms/${room}/close`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ head, outcome }), signal: AbortSignal.timeout(150_000) });
+    const res = await wardenFetch(`/rooms/${room}/close`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ head, outcome }) }, 150_000);
     const j = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(j.error ?? `warden ${res.status}`);
     return j.manifest;

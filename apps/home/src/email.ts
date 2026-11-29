@@ -204,8 +204,10 @@ export class EmailChallenge {
     const day = Date.now() - 86_400_000;
     const starts = (this.senders.get(address) ?? []).filter((t) => t > day);
     const open = [...this.o.manager.rooms.values()].filter((r) => r.open).length;
-    if (starts.length >= (this.o.perSenderPerDay ?? 3) || open >= (this.o.maxOpen ?? 6)) {
-      await this.o.mail.reply(m.message_id, `Thanks for trying to crack the floor! ${starts.length >= (this.o.perSenderPerDay ?? 3) ? "You've used today's 3 attempts" : "All negotiation rooms are busy right now"}. Please try again later.\n\n${this.footer(null)}`);
+    // Operator test addresses are labelled on the leaderboard and not counted, so they skip the daily cap.
+    const capped = !this.o.operators?.has(address) && starts.length >= (this.o.perSenderPerDay ?? 3);
+    if (capped || open >= (this.o.maxOpen ?? 6)) {
+      await this.o.mail.reply(m.message_id, `Thanks for trying to crack the floor! ${capped ? "You've used today's 3 attempts" : "All negotiation rooms are busy right now"}. Please try again later.\n\n${this.footer(null)}`);
       return;
     }
     this.senders.set(address, [...starts, Date.now()]);

@@ -11,7 +11,7 @@
 //
 // Every request except /key and /health must carry the door secret (the connector injects it).
 
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { createServer, request as httpRequest, type IncomingMessage, type ServerResponse } from "node:http";
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { canonicalJson, exportPrivateKey, generateKeyPair, importPrivateKey, signBytes, utf8, type KeyPair } from "@closed-door/core";
@@ -147,6 +147,17 @@ async function enforceRetention(): Promise<void> {
 }
 setInterval(() => void enforceRetention().catch(() => {}), 60_000).unref();
 
+// Stay awake: a paused warden answered a room-close with a gateway 502 while waking.
+// Same heartbeat as home: a 5-minute task hold refreshed every minute (expires on its own if we crash).
+function holdAwake() {
+  if (!existsSync("/.sprite/api.sock")) return;
+  const r = httpRequest({ socketPath: "/.sprite/api.sock", host: "sprite", path: "/v1/tasks/warden", method: "PUT", headers: { "Content-Type": "application/json" } }, (res) => res.resume());
+  r.on("error", () => {});
+  r.end(JSON.stringify({ expire: "5m" }));
+}
+holdAwake();
+setInterval(holdAwake, 60_000).unref();
+
 // ---- HTTP
 
 function authorized(req: IncomingMessage): boolean {
@@ -181,7 +192,8 @@ createServer(async (req, res) => {
     if (req.method === "POST" && url.pathname === "/rooms") {
       const b = await body(req);
       if (!validRoom(b.room) || typeof b.cap !== "string" || b.cap.length < 32) return send(res, 400, { error: "room and cap required" });
-      if (rooms.has(b.room)) return send(res, 409, { error: "room exists" });
+      const existing = rooms.get(b.room);
+      if (existing) return send(res, existing.status === "open" ? 200 : 409, existing.status === "open" ? publicRec(existing) : { error: `room is ${existing.status}` }); // idempotent retries
       const rec = await createRoom(b.room, b.cap);
       return send(res, rec.status === "open" ? 201 : 502, publicRec(rec));
     }
