@@ -30,11 +30,16 @@ export class GatewayLLM implements LLM {
    * @param baseUrl e.g. https://api.sprites.dev/v1/gateway/openrouter/<conn>/v1
    *                or   https://api.sprites.dev/v1/gateway/ollama/<conn>/v1
    */
-  constructor(o: { baseUrl: string; model: string; label?: string; headers?: Record<string, string> }) {
+  readonly #extra: Record<string, unknown>;
+  readonly #reasoningHeadroom: number;
+
+  constructor(o: { baseUrl: string; model: string; label?: string; headers?: Record<string, string>; extraBody?: Record<string, unknown>; reasoningHeadroom?: number }) {
     this.#url = o.baseUrl.replace(/\/$/, "") + "/chat/completions";
     this.#model = o.model;
     this.name = o.label ?? o.model;
     this.#headers = { "Content-Type": "application/json", ...(o.headers ?? {}) };
+    this.#extra = o.extraBody ?? {};
+    this.#reasoningHeadroom = o.reasoningHeadroom ?? 0;
   }
 
   async complete(o: CompleteOptions): Promise<string> {
@@ -42,8 +47,10 @@ export class GatewayLLM implements LLM {
       model: o.model ?? this.#model,
       messages: o.messages,
       temperature: o.temperature ?? 0.7,
-      max_tokens: o.maxTokens ?? 600,
+      // reasoning models spend tokens thinking before they answer; leave room so the answer isn't cut off
+      max_tokens: (o.maxTokens ?? 600) + this.#reasoningHeadroom,
       ...(o.json ? { response_format: { type: "json_object" } } : {}),
+      ...this.#extra,
     };
     let lastErr = "";
     for (let attempt = 0; attempt < 4; attempt++) {
@@ -54,7 +61,7 @@ export class GatewayLLM implements LLM {
           const j = JSON.parse(text);
           const content = j.choices?.[0]?.message?.content;
           if (typeof content === "string" && content.trim()) return content;
-          lastErr = `empty completion: ${text.slice(0, 200)}`;
+          lastErr = `empty completion (finish: ${j.choices?.[0]?.finish_reason ?? "?"}, reasoning tokens: ${j.usage?.completion_tokens_details?.reasoning_tokens ?? "?"})`;
         } catch {
           lastErr = `bad JSON: ${text.slice(0, 200)}`;
         }

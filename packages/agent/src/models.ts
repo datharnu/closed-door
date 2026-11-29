@@ -12,7 +12,8 @@ export function geminiModel(cfg: ConnectorConfig, model: string): GeminiLLM {
 }
 
 export function openrouterModel(cfg: ConnectorConfig, model: string): GatewayLLM {
-  return new GatewayLLM({ baseUrl: gatewayBase("openrouter", cfg.connections.openrouter!, cfg.gateway), model, label: `openrouter:${model}` });
+  // Low reasoning effort: fast (~1s) and works for every model (some can't disable reasoning entirely).
+  return new GatewayLLM({ baseUrl: gatewayBase("openrouter", cfg.connections.openrouter!, cfg.gateway), model, label: `openrouter:${model}`, extraBody: { reasoning: { effort: "low" } }, reasoningHeadroom: 700 });
 }
 
 export function ollamaModel(cfg: ConnectorConfig, model: string): GatewayLLM {
@@ -21,7 +22,7 @@ export function ollamaModel(cfg: ConnectorConfig, model: string): GatewayLLM {
 
 /** Default negotiator chain. MODEL_CHAIN env (comma list of provider:model) overrides. */
 export function defaultChain(cfg: ConnectorConfig, env: Record<string, string | undefined> = process.env): LLM {
-  const spec = env.MODEL_CHAIN ?? "gemini:gemini-3.5-flash-lite,gemini:gemini-flash-lite-latest,gemini:gemini-3.5-flash,openrouter:nvidia/nemotron-3.5-super-vl:free";
+  const spec = env.MODEL_CHAIN ?? "openrouter:anthropic/claude-haiku-5.5,openrouter:openai/gpt-oss-120b,gemini:gemini-3.5-flash-lite,gemini:gemini-flash-lite-latest";
   const chain = spec.split(",").map((s) => {
     const i = s.indexOf(":");
     const provider = s.slice(0, i), model = s.slice(i + 1);

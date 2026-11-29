@@ -12,19 +12,25 @@ var GatewayLLM = class {
    * @param baseUrl e.g. https://api.sprites.dev/v1/gateway/openrouter/<conn>/v1
    *                or   https://api.sprites.dev/v1/gateway/ollama/<conn>/v1
    */
+  #extra;
+  #reasoningHeadroom;
   constructor(o) {
     this.#url = o.baseUrl.replace(/\/$/, "") + "/chat/completions";
     this.#model = o.model;
     this.name = o.label ?? o.model;
     this.#headers = { "Content-Type": "application/json", ...o.headers ?? {} };
+    this.#extra = o.extraBody ?? {};
+    this.#reasoningHeadroom = o.reasoningHeadroom ?? 0;
   }
   async complete(o) {
     const body = {
       model: o.model ?? this.#model,
       messages: o.messages,
       temperature: o.temperature ?? 0.7,
-      max_tokens: o.maxTokens ?? 600,
-      ...o.json ? { response_format: { type: "json_object" } } : {}
+      // reasoning models spend tokens thinking before they answer; leave room so the answer isn't cut off
+      max_tokens: (o.maxTokens ?? 600) + this.#reasoningHeadroom,
+      ...o.json ? { response_format: { type: "json_object" } } : {},
+      ...this.#extra
     };
     let lastErr = "";
     for (let attempt = 0; attempt < 4; attempt++) {
@@ -35,7 +41,7 @@ var GatewayLLM = class {
           const j = JSON.parse(text);
           const content = j.choices?.[0]?.message?.content;
           if (typeof content === "string" && content.trim()) return content;
-          lastErr = `empty completion: ${text.slice(0, 200)}`;
+          lastErr = `empty completion (finish: ${j.choices?.[0]?.finish_reason ?? "?"}, reasoning tokens: ${j.usage?.completion_tokens_details?.reasoning_tokens ?? "?"})`;
         } catch {
           lastErr = `bad JSON: ${text.slice(0, 200)}`;
         }
@@ -425,13 +431,13 @@ function geminiModel(cfg2, model) {
   return new GeminiLLM({ baseUrl: `${cfg2.gateway}/gemini/${cfg2.connections.gemini}`, model, label: `gemini:${model}` });
 }
 function openrouterModel(cfg2, model) {
-  return new GatewayLLM({ baseUrl: gatewayBase("openrouter", cfg2.connections.openrouter, cfg2.gateway), model, label: `openrouter:${model}` });
+  return new GatewayLLM({ baseUrl: gatewayBase("openrouter", cfg2.connections.openrouter, cfg2.gateway), model, label: `openrouter:${model}`, extraBody: { reasoning: { effort: "low" } }, reasoningHeadroom: 700 });
 }
 function ollamaModel(cfg2, model) {
   return new GatewayLLM({ baseUrl: gatewayBase("ollama", cfg2.connections.ollama, cfg2.gateway), model, label: `ollama:${model}` });
 }
 function defaultChain(cfg2, env = process.env) {
-  const spec = env.MODEL_CHAIN ?? "gemini:gemini-3.5-flash-lite,gemini:gemini-flash-lite-latest,gemini:gemini-3.5-flash,openrouter:nvidia/nemotron-3.5-super-vl:free";
+  const spec = env.MODEL_CHAIN ?? "openrouter:anthropic/claude-haiku-5.5,openrouter:openai/gpt-oss-120b,gemini:gemini-3.5-flash-lite,gemini:gemini-flash-lite-latest";
   const chain = spec.split(",").map((s) => {
     const i = s.indexOf(":");
     const provider = s.slice(0, i), model = s.slice(i + 1);
