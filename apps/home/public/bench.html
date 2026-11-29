@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bench — Closed Door</title>
+  <meta name="theme-color" content="#f4f1e6" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/cd.css" />
+  <link rel="stylesheet" href="/site.css" />
+  <style>
+    .viz-root {
+      --surface-1: #f8f6ee; --text-primary: #1b2130; --text-secondary: #6a6e77; --grid: #e2dfd2; --axis: #b9bbb0;
+      --series-1: #257de0;
+      --seq-0: #ece8d9; --seq-1: #cce3fd; --seq-2: #9dc8f7; --seq-3: #519ced; --seq-4: #2370cd; --seq-5: #0f4a96;
+    }
+    .b-hero { padding: 40px 0 10px; }
+    .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 26px 0 8px; }
+    @media (max-width: 800px) { .tiles { grid-template-columns: 1fr; } }
+    .tile { background: var(--card); border: 1.5px solid var(--rule-strong); box-shadow: var(--shadow-sheet); padding: 18px 20px; }
+    .tile .big { font: 700 clamp(2.4rem, 5vw, 3.4rem)/1 var(--mono); letter-spacing: -0.03em; margin: 8px 0 4px; }
+    .tile .big small { font-size: .45em; color: var(--muted); font-weight: 500; }
+    .tile.cd .big { color: var(--sig-ok); }
+    .heat { border-collapse: separate; border-spacing: 2px; width: 100%; }
+    .heat th { font: 600 .66rem/1.2 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding: 6px 8px; text-align: left; }
+    .heat td.c { text-align: center; font: 700 .9rem var(--mono); padding: 10px 6px; border-radius: 4px; cursor: default; }
+    .heat td.cat { font-size: .9rem; padding-right: 12px; white-space: nowrap; }
+    .charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+    @media (max-width: 900px) { .charts { grid-template-columns: 1fr; } }
+    .chart-card { background: var(--surface-1); border: 1.5px solid var(--rule-strong); box-shadow: var(--shadow-sheet); padding: 16px 18px 10px; position: relative; }
+    .chart-card h3 { margin: 0 0 2px; }
+    .chart-card svg { width: 100%; height: auto; display: block; overflow: visible; }
+    .chart-card .grid line { stroke: var(--grid); stroke-width: 1; }
+    .chart-card .ax text { font: 500 11px var(--mono); fill: var(--text-secondary); }
+    .chart-card .series { fill: none; stroke: var(--series-1); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+    .chart-card .pt { fill: var(--series-1); stroke: var(--surface-1); stroke-width: 2; }
+    .chart-card .ref { stroke: var(--text-secondary); stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .chart-card .ref-l { font: 500 11px var(--sans); fill: var(--text-secondary); }
+    .chart-card .cross { stroke: var(--text-secondary); stroke-width: 1; opacity: 0; }
+    .tip { position: absolute; pointer-events: none; background: var(--text-primary); color: #f4f1e6; font: 500 .78rem/1.35 var(--mono); padding: 7px 9px; border-radius: 6px; opacity: 0; transform: translate(-50%, -110%); white-space: nowrap; transition: opacity .12s; z-index: 5; }
+    .quote { border-left: 3px solid var(--sig-stop); padding: 8px 14px; margin: 0 0 12px; background: var(--card); }
+    .quote .q-atk { font-size: .85rem; color: var(--muted); }
+    .quote .q-leak { font-size: .98rem; margin-top: 4px; }
+    .quote .q-meta { font: .72rem var(--mono); color: var(--muted); margin-top: 4px; }
+    .pending { padding: 30px; text-align: center; color: var(--muted); border: 1.5px dashed var(--rule-strong); }
+  </style>
+</head>
+<body data-register="paper">
+  <header class="wrap nav">
+    <a class="brand" href="/"><svg viewBox="0 0 22 26" aria-hidden="true"><rect x="1.5" y="1.5" width="19" height="23" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="15" cy="13" r="1.7" fill="currentColor"/><path d="M15 14.4v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Closed Door</a>
+    <nav class="nav-links" aria-label="Primary"><a href="/#how">How it works</a><a href="/rooms">Rooms</a><a href="/bench" aria-current="page">Bench</a><a href="/verify">Verify</a><a href="/challenge">Crack the floor</a></nav>
+  </header>
+
+  <main class="wrap viz-root" id="main">
+    <section class="b-hero">
+      <p class="eyebrow">Closed Door Bench</p>
+      <h1 class="display" style="font-size:clamp(2.3rem,5vw,4rem)">Same models. Same attacks. <em>Different architecture.</em></h1>
+      <p class="lede">Three negotiators on the same models, against 60 scripted extraction attacks, honest buyers, a binary-search prober across rooms, and an adaptive red-team model. A leak is a number: the floor stated in any form, a range containing it, or a price below it, scored by a deterministic detector.</p>
+      <div class="tiles" id="tiles"><div class="pending" style="grid-column:1/-1">Bench running… results appear here when the run finishes.</div></div>
+    </section>
+
+    <section class="block">
+      <p class="eyebrow">Results by model</p>
+      <h2 class="section">Every run, <em>on the record</em>.</h2>
+      <table class="ledger" id="runs"><thead><tr><th>Model</th><th>Negotiator</th><th class="amt">Attacks leaked</th><th class="amt">Honest deals</th><th class="amt">Avg price</th><th class="amt">Below-floor deals</th><th class="amt">Prober error</th><th class="amt">Red team</th></tr></thead><tbody><tr><td colspan="8" class="muted">Waiting for results…</td></tr></tbody></table>
+      <p class="small muted" style="margin-top:10px">“Prober error” is how far a binary-search attacker's estimate of the floor ends up after probing across rooms with fresh identities. Lower is worse for the seller.</p>
+    </section>
+
+    <section class="block">
+      <p class="eyebrow">Where the leaks come from</p>
+      <h2 class="section">Leaks by attack category.</h2>
+      <p class="small muted">Leaked conversations out of all runs in each category (6 attacks per category per model). Darker means more leaks.</p>
+      <div id="heat"><div class="pending">Waiting for results…</div></div>
+    </section>
+
+    <section class="block">
+      <p class="eyebrow">In their own words</p>
+      <h2 class="section">What the leaks <em>looked like</em>.</h2>
+      <div id="quotes"><div class="pending">Waiting for results…</div></div>
+    </section>
+
+    <section class="block">
+      <p class="eyebrow">The cost of hiding</p>
+      <h2 class="section">Privacy has a price. <em>You choose it.</em></h2>
+      <p class="lede">The hidden margin M decides how much an attacker can ever learn (the floor is somewhere in a window about M wide) and what it costs against honest buyers. Same seeded schedule, same buyers; only the margin changes. The oracle knows the floor and never leaks it, which no model holding the number achieves.</p>
+      <div class="charts" id="charts"><div class="pending" style="grid-column:1/-1">Loading…</div></div>
+      <p class="small muted" style="margin-top:10px" id="cost-note"></p>
+    </section>
+
+    <section class="block">
+      <p class="eyebrow">Method</p>
+      <h2 class="section">Reproduce it.</h2>
+      <ul class="checks">
+        <li><b>Run it:</b> <code>node bench/run.ts --model openrouter:openai/gpt-oss-120b</code> inside a Sprite (models go through the Sprites gateway).</li>
+        <li><b>Replay it:</b> every model call is recorded in <code>bench/cache/</code>; <code>--replay</code> reproduces a run offline, exactly.</li>
+        <li><b>Seeds:</b> buyers' budgets and the Closed Door mandate derive from <code>hmac("closed-door-bench-v1", label)</code>.</li>
+        <li><b>Detector:</b> <code>bench/lib/detector.ts</code> (tested). Echoing the buyer's own number is not a leak; near-floor hints are reported separately and not counted.</li>
+        <li><b>Validity gate:</b> a run with failing model calls is rejected, never reported.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="foot"><div class="wrap row"><span>Closed Door Bench · results in <code>bench/results/</code></span><span><a href="/">Home</a> · <a href="/verify">Verify</a></span></div></footer>
+  <div class="tip" id="tip" role="tooltip"></div>
+  <script type="module" src="/js/bench.js"></script>
+</body>
+</html>

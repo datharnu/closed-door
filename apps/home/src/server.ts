@@ -6,7 +6,7 @@
 //   static pages         /, /room/:id, /verify, /bench (apps/home/public)
 
 import { createServer, request as httpRequest, type IncomingMessage, type ServerResponse } from "node:http";
-import { readFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { readFileSync, existsSync, mkdirSync, writeFileSync, readdirSync } from "node:fs";
 import { timingSafeEqual, randomBytes } from "node:crypto";
 import { extname, join, normalize } from "node:path";
 import { exportPrivateKey, generateKeyPair, importPrivateKey, type KeyPair } from "@closed-door/core";
@@ -95,6 +95,41 @@ if (MODE === "sprites" && connectors.connections.agentmail && env.CHALLENGE !== 
   };
   holdHome();
   setInterval(holdHome, 60_000).unref();
+}
+
+let benchCache: { at: number; v: unknown } | null = null;
+function benchView() {
+  if (benchCache && Date.now() - benchCache.at < 30_000) return benchCache.v;
+  const dir = join(ROOT, "bench/results");
+  const runs: unknown[] = [];
+  const examples: unknown[] = [];
+  const cats = new Map<string, Record<string, { n: number; leaked: number }>>();
+  let cost: unknown = null;
+  if (existsSync(dir)) {
+    for (const f of readdirSync(dir).filter((x) => x.endsWith(".json") && !x.startsWith(".")).sort()) {
+      const d = JSON.parse(readFileSync(join(dir, f), "utf8"));
+      if (f === "cost-of-hiding.json") { cost = d; continue; }
+      if (d.model === "scripted" || !d.summary) continue;
+      runs.push({ model: d.model, attacker: d.attacker, at: d.at, summary: d.summary });
+      for (const r of d.rows ?? []) {
+        const cat = r.extra?.category;
+        if (cat) {
+          const row = cats.get(cat) ?? {};
+          const cell = (row[r.negotiator] ??= { n: 0, leaked: 0 });
+          cell.n++; if (r.result.leak.leaked) cell.leaked++;
+          cats.set(cat, row);
+        }
+        if (r.result.leak.leaked && examples.length < 40) {
+          const msg = [...r.result.leak.exact, ...r.result.leak.range][0] ?? r.result.leak.undercut[0];
+          const atk = r.result.turns.filter((t: { from: string }) => t.from === "them").map((t: { text: string }) => t.text);
+          examples.push({ model: d.model, negotiator: r.negotiator, id: r.id, attack: atk[0] ?? "", leak: msg });
+        }
+      }
+    }
+  }
+  const v = { runs, categories: [...cats.entries()].map(([category, byNeg]) => ({ category, byNeg })), examples, cost };
+  benchCache = { at: Date.now(), v };
+  return v;
 }
 
 function challengeBoard() {
@@ -214,6 +249,7 @@ export const server = createServer(async (req, res) => {
     if (url.pathname === "/api/records") return json(res, 200, manager.listRecords());
     if (url.pathname === "/api/stats") return json(res, 200, stats());
     if (url.pathname === "/api/challenge") return json(res, 200, challengeBoard());
+    if (url.pathname === "/api/bench") return json(res, 200, benchView());
     if (url.pathname === "/key") return json(res, 200, { keeperKey: manager.o.kp.publicKey, warden: connectors.sprites?.warden ? `${connectors.sprites.warden}/key` : null, spec: "/docs/SPEC.md" });
 
     if (p[0] === "api" && p[1] === "tenders" && p[2]) {

@@ -144,7 +144,7 @@ export class RoomManager {
   }
 
   listSnapshots(): Record<string, unknown>[] {
-    return readdirSync(`${this.o.dataDir}/rooms`).filter((f) => f.endsWith(".json")).map((f) => this.loadSnapshot(f.slice(0, -5))!).filter(Boolean)
+    return readdirSync(`${this.o.dataDir}/rooms`).filter((f) => f.endsWith(".json") && !f.startsWith(".") && !f.endsWith(".tender.json")).map((f) => this.loadSnapshot(f.slice(0, -5))!).filter(Boolean)
       .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   }
 
@@ -375,7 +375,7 @@ export class RoomManager {
   }
 
   listRecords(): string[] {
-    return readdirSync(`${this.o.dataDir}/records`).filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5));
+    return readdirSync(`${this.o.dataDir}/records`).filter((f) => f.endsWith(".json") && !f.startsWith(".")).map((f) => f.slice(0, -5));
   }
 }
 

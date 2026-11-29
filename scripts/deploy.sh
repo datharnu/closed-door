@@ -6,7 +6,7 @@ SPRITE="${1:?sprite name}"
 ORG="${2:-odunayo}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TARBALL="$(mktemp -d)/closed-door.tgz"
-tar -C "$ROOT" --exclude=node_modules --exclude=data --exclude=.git --exclude='*.sqlite*' --exclude=.DS_Store --exclude='.env*' -czf "$TARBALL" .
+COPYFILE_DISABLE=1 tar -C "$ROOT" --exclude=node_modules --exclude=data --exclude=.git --exclude='*.sqlite*' --exclude=.DS_Store --exclude='.env*' -czf "$TARBALL" .
 sprite file push -p -o "$ORG" -s "$SPRITE" "$TARBALL" /tmp/closed-door.tgz
 sprite exec --no-stdin -o "$ORG" -s "$SPRITE" -- sh -c '
   set -e
