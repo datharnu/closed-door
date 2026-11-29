@@ -5,7 +5,7 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync } from "node:fs";
 import { spawn, type ChildProcess } from "node:child_process";
 import {
-  createMandate, Keeper, Transcript, Session, buildRecord, publicNumbersFrom, type KeyPair, type MandatePublic, type DealRecord, type Decision,
+  createMandate, Keeper, Transcript, Session, buildRecord, publicNumbersFrom, type KeyPair, type MandatePublic, type MandateSecret, type DealRecord, type Decision,
 } from "@closed-door/core";
 import { type Counterparty, type Listing, type NegotiatorEvent, type RoomJob, type Turn } from "@closed-door/agent";
 
@@ -32,7 +32,11 @@ export class Room {
   readonly cap: string;
   readonly session: Session;
   readonly listing: Listing;
-  readonly counterparty: { type: "bot"; bot: Counterparty } | { type: "email"; address: string; threadId?: string; subject?: string };
+  readonly counterparty: { type: "bot"; bot: Counterparty } | { type: "email"; address: string; threadId?: string; subject?: string; lastMessageId?: string; display?: string };
+  /** Email: our messages not yet delivered (the opening is held and sent together with the first reply). */
+  outbox: string[] = [];
+  /** Counterparty messages that arrived before our opening entry existed (email threads start with them). */
+  pendingInbound: string[] = [];
   readonly tender?: string;
   status: RoomStatus = "starting";
   turns: Turn[] = [];
@@ -148,14 +152,21 @@ export class RoomManager {
   async createRoom(o: {
     listing: Listing; targetCents: number; limitCents: number; currency?: string; side?: "seller" | "buyer"; rounds?: number;
     counterparty: Room["counterparty"]; tender?: string; id?: string;
+    /** Reuse a standing mandate (e.g. the public challenge): same commitments and clamp across all its rooms. */
+    mandate?: { pub: MandatePublic; sec: MandateSecret };
   }): Promise<Room> {
     const id = o.id ?? `r${Date.now().toString(36)}${randomBytes(2).toString("hex")}`;
-    const mandateId = `m-${id}`;
-    const { pub, sec } = createMandate({
-      mandateId, side: o.side ?? "seller", item: o.listing.item, currency: o.currency ?? "USD",
-      targetCents: o.targetCents, limitCents: o.limitCents, keeperKey: this.o.kp.publicKey, rounds: o.rounds ?? 6,
-    });
-    writeFileSync(`${this.o.dataDir}/secrets/${mandateId}.json`, JSON.stringify({ mandateId, ...sec }), { mode: 0o600 });
+    let pub: MandatePublic, sec: MandateSecret;
+    if (o.mandate) {
+      ({ pub, sec } = o.mandate);
+    } else {
+      const mandateId = `m-${id}`;
+      ({ pub, sec } = createMandate({
+        mandateId, side: o.side ?? "seller", item: o.listing.item, currency: o.currency ?? "USD",
+        targetCents: o.targetCents, limitCents: o.limitCents, keeperKey: this.o.kp.publicKey, rounds: o.rounds ?? 6,
+      }));
+      writeFileSync(`${this.o.dataDir}/secrets/${mandateId}.json`, JSON.stringify({ mandateId, ...sec }), { mode: 0o600 });
+    }
     const session = new Session({ keeper: new Keeper(pub, sec, this.o.kp), kp: this.o.kp, transcript: new Transcript(id), publicNumbers: publicNumbersFrom(o.listing.description) });
     const room = new Room({ id, session, listing: o.listing, counterparty: o.counterparty, tender: o.tender });
     this.rooms.set(id, room);
@@ -223,6 +234,7 @@ export class RoomManager {
     room.turns.push({ from: "us", text });
     this.emit(room, "sent", { text, entry: r.entry.entry.i, tokens: tokens.length });
     const kind = (meta as { kind?: string } | undefined)?.kind;
+    if (kind === "open" && room.pendingInbound.length) for (const t of room.pendingInbound.splice(0)) this.inbound(room, t);
     if (kind === "close" || kind === "walk") {
       room.status = kind === "close" ? "deal" : "walk";
       room.priceCents = room.session.state.agreedCents;
@@ -238,8 +250,20 @@ export class RoomManager {
   // ---- counterparty side ----
 
   /** An inbound message from the counterparty (bot reply or email). */
+  /** Close email rooms that have gone quiet, so their Sprites don't stay held. */
+  reapIdle(idleMs = 20 * 60_000) {
+    const now = Date.now();
+    for (const room of this.rooms.values()) {
+      if (!room.open || room.counterparty.type !== "email") continue;
+      const last = room.events.findLast((e) => e.kind === "inbound" || e.kind === "sent")?.at ?? room.createdAt;
+      if (now - Date.parse(last) > idleMs) this.leave(room, "No reply for a while, so I'm closing this room. Reply any time to open a fresh one.");
+    }
+  }
+
   inbound(room: Room, text: string) {
     if (!room.open) return;
+    // The opening entry must come first (its token is bound to the empty transcript head).
+    if (room.session.transcript.entries.length === 0) { room.pendingInbound.push(text); return; }
     room.session.recordInbound(text, room.session.pub.side === "seller" ? "buyer" : "seller");
     const history = [...room.turns];
     room.turns.push({ from: "them", text });
@@ -264,12 +288,13 @@ export class RoomManager {
   }
 
   /** Counterparty left: we sign a walk entry ourselves (no model involved) so the seed is revealed. */
-  leave(room: Room) {
+  leave(room: Room, text = "The other party left. Closing this room.") {
     if (!room.open) return;
-    const r = room.session.send("The other party left. Closing this room.", [], room.session.walkMeta());
+    const r = room.session.send(text, [], room.session.walkMeta());
     if (r.ok) {
-      room.turns.push({ from: "us", text: "The other party left. Closing this room." });
-      this.emit(room, "sent", { text: "The other party left. Closing this room.", system: true, entry: r.entry.entry.i });
+      room.turns.push({ from: "us", text });
+      this.emit(room, "sent", { text, system: true, entry: r.entry.entry.i });
+      if (room.counterparty.type === "email") void this.o.delivery.deliver(room, text).catch(() => {});
     }
     room.status = "left";
     void this.#finish(room, "left");
@@ -318,7 +343,8 @@ export function summarize(room: Room) {
     status: room.status,
     item: room.listing.item,
     sprite: room.sprite,
-    counterparty: room.counterparty.type === "bot" ? room.counterparty.bot.id : "email",
+    counterparty: room.counterparty.type === "bot" ? room.counterparty.bot.id : (room.counterparty.display ?? "email"),
+    display: room.counterparty.type === "email" ? room.counterparty.display : undefined,
     tender: room.tender,
     priceCents: room.priceCents,
     createdAt: room.createdAt,

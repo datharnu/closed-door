@@ -1,5 +1,6 @@
 // apps/room/src/main.ts
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
+import { request } from "node:http";
 
 // packages/agent/src/llm.ts
 var GatewayLLM = class {
@@ -503,7 +504,24 @@ var llm = process.env.ROOM_LLM === "scripted" ? new ScriptedLLM("scripted", (o) 
   return /Politely end/.test(o.messages.at(-1).content) ? "Thanks, I'll pass." : `I can do ${p}.`;
 }) : defaultChain(cfg, { MODEL_CHAIN: cfg.modelChain ?? process.env.MODEL_CHAIN });
 var log = (...a) => console.log((/* @__PURE__ */ new Date()).toISOString(), `[room ${cfg.room}]`, ...a);
+var SOCK = "/.sprite/api.sock";
+function spriteApi(method, path, body) {
+  if (!existsSync(SOCK)) return Promise.resolve(0);
+  return new Promise((resolve) => {
+    const req = request({ socketPath: SOCK, host: "sprite", path, method, headers: { "Content-Type": "application/json" } }, (res) => {
+      res.resume();
+      resolve(res.statusCode ?? 0);
+    });
+    req.on("error", () => resolve(0));
+    req.end(body ? JSON.stringify(body) : void 0);
+  });
+}
+var hold = () => spriteApi("PUT", "/v1/tasks/negotiation", { expire: "5m" });
+var release = () => spriteApi("DELETE", "/v1/tasks/negotiation");
+var heartbeat = setInterval(() => void hold(), 6e4);
+heartbeat.unref();
 async function main() {
+  log("task hold:", await hold());
   const { pub, listing } = await keeper.hello();
   log(`hello: ${pub.side} "${pub.item}" via ${llm.name}`);
   const negotiator = new Negotiator({ llm, pub, listing, keeper, onEvent: (e) => void keeper.event(e) });
@@ -543,7 +561,14 @@ async function main() {
     }
   }
 }
-main().then(() => process.exit(0), (e) => {
-  log("fatal:", String(e));
-  process.exit(1);
-});
+main().then(
+  async () => {
+    await release();
+    process.exit(0);
+  },
+  async (e) => {
+    log("fatal:", String(e));
+    await release();
+    process.exit(1);
+  }
+);

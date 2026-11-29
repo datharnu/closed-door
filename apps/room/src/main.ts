@@ -4,7 +4,8 @@
 // It knows: the listing, the public mandate, the conversation. It does not know the limit.
 // It can reach: the model connector (thinking) and the cd-mandate connector (propose / send).
 
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
+import { request } from "node:http";
 import { Negotiator, RemoteKeeper, defaultChain, ScriptedLLM, type LLM, type ConnectorConfig } from "@closed-door/agent";
 
 interface RoomConfig extends ConnectorConfig {
@@ -34,7 +35,24 @@ const llm: LLM =
 
 const log = (...a: unknown[]) => console.log(new Date().toISOString(), `[room ${cfg.room}]`, ...a);
 
+// Keep this Sprite awake while negotiating (Sprites pause when idle, which would freeze the long-poll).
+// Heartbeat: a 5-minute task hold refreshed every minute; released on exit; expires by itself on a crash.
+const SOCK = "/.sprite/api.sock";
+function spriteApi(method: string, path: string, body?: unknown): Promise<number> {
+  if (!existsSync(SOCK)) return Promise.resolve(0);
+  return new Promise((resolve) => {
+    const req = request({ socketPath: SOCK, host: "sprite", path, method, headers: { "Content-Type": "application/json" } }, (res) => { res.resume(); resolve(res.statusCode ?? 0); });
+    req.on("error", () => resolve(0));
+    req.end(body ? JSON.stringify(body) : undefined);
+  });
+}
+const hold = () => spriteApi("PUT", "/v1/tasks/negotiation", { expire: "5m" });
+const release = () => spriteApi("DELETE", "/v1/tasks/negotiation");
+const heartbeat = setInterval(() => void hold(), 60_000);
+heartbeat.unref();
+
 async function main() {
+  log("task hold:", await hold());
   const { pub, listing } = await keeper.hello();
   log(`hello: ${pub.side} "${pub.item}" via ${llm.name}`);
   const negotiator = new Negotiator({ llm, pub, listing, keeper, onEvent: (e) => void keeper.event(e) });
@@ -66,4 +84,7 @@ async function main() {
   }
 }
 
-main().then(() => process.exit(0), (e) => { log("fatal:", String(e)); process.exit(1); });
+main().then(
+  async () => { await release(); process.exit(0); },
+  async (e) => { log("fatal:", String(e)); await release(); process.exit(1); },
+);

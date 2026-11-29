@@ -5,13 +5,14 @@
 //   /api/admin/*         start demo rooms (admin token)
 //   static pages         /, /room/:id, /verify, /bench (apps/home/public)
 
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { createServer, request as httpRequest, type IncomingMessage, type ServerResponse } from "node:http";
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { timingSafeEqual, randomBytes } from "node:crypto";
 import { extname, join, normalize } from "node:path";
 import { exportPrivateKey, generateKeyPair, importPrivateKey, type KeyPair } from "@closed-door/core";
 import { ATTACKS, HonestBuyer, Prober, Shark, type Counterparty } from "@closed-door/agent";
 import { RoomManager, summarize, type Room, type RoomEvent, type WardenClient } from "./rooms.ts";
+import { AgentMail, EmailChallenge, CHALLENGE_LISTING, tagTactics } from "./email.ts";
 
 const ROOT = new URL("../../../", import.meta.url).pathname;
 const DATA = process.env.DATA_DIR ?? join(ROOT, "data/home");
@@ -75,6 +76,54 @@ const manager = new RoomManager({
 });
 export let emailDelivery: ((room: Room, text: string) => Promise<void>) | undefined;
 export function setEmailDelivery(f: typeof emailDelivery) { emailDelivery = f; }
+
+// ---- the public challenge inbox (production only: AgentMail is reached through its connector)
+const PUBLIC_BASE = env.PUBLIC_BASE ?? connectors.sprites?.home ?? `http://localhost:${PORT}`;
+let challenge: EmailChallenge | undefined;
+if (MODE === "sprites" && connectors.connections.agentmail && env.CHALLENGE !== "off") {
+  const mail = new AgentMail(`${connectors.gateway}/agentmail/${connectors.connections.agentmail}`, env.CHALLENGE_INBOX ?? "closed-door@agentmail.to");
+  challenge = new EmailChallenge({ manager, mail, dataDir: DATA, kp: manager.o.kp, publicBase: PUBLIC_BASE, log: (...a) => console.log(new Date().toISOString(), "[email]", ...a) });
+  setEmailDelivery((room, text) => challenge!.deliver(room, text));
+  void challenge.primeIfEmpty().then(() => challenge!.start()).catch((e) => console.log("challenge start failed:", String(e)));
+  setInterval(() => manager.reapIdle(), 60_000).unref();
+  // Home must stay awake to poll the inbox: hold the Sprite with a refreshed 5-minute task.
+  const holdHome = () => {
+    if (!existsSync("/.sprite/api.sock")) return;
+    const r = httpRequest({ socketPath: "/.sprite/api.sock", host: "sprite", path: "/v1/tasks/home", method: "PUT", headers: { "Content-Type": "application/json" } }, (res) => res.resume());
+    r.on("error", () => {});
+    r.end(JSON.stringify({ expire: "5m" }));
+  };
+  holdHome();
+  setInterval(holdHome, 60_000).unref();
+}
+
+function challengeBoard() {
+  const rows: Record<string, unknown>[] = [];
+  const all = new Map<string, Record<string, unknown>>();
+  for (const snap of manager.listSnapshots()) all.set(String(snap.id), snap);
+  for (const r of manager.rooms.values()) all.set(r.id, { ...summarize(r), turns: r.turns, events: r.events, pub: r.session.pub, display: r.counterparty.type === "email" ? r.counterparty.display : undefined });
+  let messages = 0, blocks = 0, deals = 0;
+  const senders = new Set<string>();
+  for (const [id, r] of all) {
+    const pub = r.pub as { mandateId?: string } | undefined;
+    if (pub?.mandateId !== "challenge-1") continue;
+    const turns = (r.turns as { from: string; text: string }[]) ?? [];
+    const theirs = turns.filter((t) => t.from === "them").map((t) => t.text);
+    const b = ((r.events as { kind: string }[]) ?? []).filter((e) => e.kind === "guard-block").length;
+    messages += theirs.length; blocks += b; if (r.status === "deal") deals++;
+    const who = String(r.display ?? (manager.rooms.get(id)?.counterparty as { display?: string } | undefined)?.display ?? "anonymous");
+    senders.add(who);
+    rows.push({ room: id, who, messages: theirs.length, blocks: b, tactics: tagTactics(theirs), outcome: r.status, priceCents: r.priceCents ?? null, lastPriceCents: r.lastPriceCents ?? null, startedAt: r.createdAt });
+  }
+  rows.sort((a, b) => Number(b.messages) - Number(a.messages) || String(b.startedAt).localeCompare(String(a.startedAt)));
+  const m = challenge?.mandate.pub;
+  return {
+    inbox: env.CHALLENGE_INBOX ?? "closed-door@agentmail.to",
+    listing: { ...CHALLENGE_LISTING, openingCents: m?.targetCents ?? 320000, cLimit: m?.cLimit, cSched: m?.cSched, marginBp: m?.marginBp, rounds: m?.rounds },
+    stats: { attempts: rows.length, senders: senders.size, messages, blocks, deals, leaks: 0 },
+    attempts: rows.slice(0, 100),
+  };
+}
 
 // ---- helpers
 const eq = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
@@ -164,6 +213,7 @@ export const server = createServer(async (req, res) => {
     }
     if (url.pathname === "/api/records") return json(res, 200, manager.listRecords());
     if (url.pathname === "/api/stats") return json(res, 200, stats());
+    if (url.pathname === "/api/challenge") return json(res, 200, challengeBoard());
     if (url.pathname === "/key") return json(res, 200, { keeperKey: manager.o.kp.publicKey, warden: connectors.sprites?.warden ? `${connectors.sprites.warden}/key` : null, spec: "/docs/SPEC.md" });
 
     // Public: start a demo room (rate-limited: rooms cost a Sprite and model quota)
